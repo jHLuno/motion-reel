@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>motion-reel</title>
+<style>
+  html, body { margin: 0; background: #000; }
+  @font-face { font-family: 'SFD'; font-weight: 400; src: local('SF Pro Display Regular'), local('SFProDisplay-Regular'); }
+  @font-face { font-family: 'SFD'; font-weight: 500; src: local('SF Pro Display Medium'), local('SFProDisplay-Medium'); }
+  @font-face { font-family: 'SFD'; font-weight: 600; src: local('SF Pro Display Semibold'), local('SFProDisplay-Semibold'); }
+  @font-face { font-family: 'SFD'; font-weight: 700; src: local('SF Pro Display Bold'), local('SFProDisplay-Bold'); }
+  /* Local font files go in assets/ and get an @font-face here; the renderer waits for document.fonts.ready.
+     A webfont link works too, but a render must not depend on the network mid-run. */
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="video.js"></script>
+<script src="lib/motion.js"></script>
+<script src="lib/beat.js"></script>
+<script src="lib/layout.js"></script>
+<script src="lib/engine.js"></script>
+<!-- beats.js (from scripts/beats.mjs) goes here when the film is cut to a supplied track -->
+<script src="scene.js"></script>
+</body>
+</html>

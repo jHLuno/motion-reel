@@ -1,0 +1,2 @@
+## Round 4 (final; 60 fps, motion blur 4, qc --loop pass, seam diff 0.08)
+Scores: hook 8 · idea 8 · reference 9 · composition 8 · type 8 · motion 8 · rhythm 8 · transitions 8 · sound 7 · finish 8

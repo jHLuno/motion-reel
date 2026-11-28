@@ -1,0 +1,34 @@
+---
+videomd: 1
+part: timeline
+shots: 19
+tokens: 1765
+---
+
+# Timeline
+
+One shot per line: `#<n> start-end (s) | key value | …`. A key ending in `~` is the tools' inference; keys without it are visible on screen or measured directly.
+`story` job in the story and the point · `seen` what is on screen · `act` acting (emotion, strength, face) · `camera` camera move · `overlay` overlays · `made~` how it was made (inferred) · `material~` where the material came from (inferred) · `remake` remake route · `flag` needs a second look
+Full detail for a shot is in `video/shots/<n>.md` (e.g. `video/shots/07.md`).
+
+```videomd-timeline
+#01 0.0-3.2 | story grab attention, Introduce instant translation ca… | seen Minimalist kinetic typography motion graphics on a plain whi… | camera smooth move | made~ code / template render 100% | material~ mixed (includes real material): logo / b… | remake code render · Part 1
+#02 3.2-5.1 | story add information, Present all-in-one multi-format… | seen Motion graphics product demo animation on a pure white backg… | camera smooth move | transition transition effect | made~ code / template render 99% · runner-up 3D render 10% | material~ mixed (includes real material): logo / b… | remake code render · Part 1
+#03 5.1-5.8 | story add information, Present all-in-one multi-format… | seen Minimalist tech product demo UI animation. A stylized white … | camera smooth move | transition morph 0.3s | made~ code / template render 100% · runner-up 3D render 8% | material~ rendered by the creator | remake code render · Part 1
+#04 5.8-6.4 | story add information, Present all-in-one multi-format… | seen Minimalist graphic title card featuring blue sans-serif text… | camera whole-frame zoom / pan | transition dissolve 0.2s | overlay text | made~ still image + pan/zoom 74% · runner-up AI-generated video 15% | material~ mixed (includes real material): logo / b… | remake local ffmpeg move
+#05 6.4-10.0 | story add information, Present all-in-one multi-format… | seen 3D motion graphic animation featuring modern smartphones flo… | camera smooth move | transition zoom 0.3s | overlay subtitle | made~ 3D render 99% · runner-up code / template render 16% | material~ mixed (includes real material): UI scree… | remake AI generation / 3D render · G1
+#06 10.0-10.9 | story show evidence, Show fast automated processing wo… | seen Close-up angled shot of a modern smartphone displaying a mob… | camera smooth move | transition morph 0.2s | made~ 3D render 99% · runner-up code / template render 25% | material~ mixed (includes real material): UI scree… | remake AI generation / 3D render · G1
+#07 10.9-13.2 | story show evidence, Show fast automated processing wo… | seen A minimal UI animation on a white background showing a horiz… | camera smooth move | transition morph 0.2s | made~ code / template render 99% · runner-up 2D animation 7% | material~ mixed (includes real material): logo / b… | remake code render · Part 2
+#08 13.2-14.5 | story show evidence, Show fast automated processing wo… | seen Centered UI motion graphic showing a 'Done' confirmation. Co… | camera smooth move | transition morph 0.3s | made~ code / template render 99% · runner-up 3D render 19% | material~ rendered by the creator | remake code render · Part 2
+#09 14.5-15.8 | story show evidence, Show fast automated processing wo… | seen A horizontal UI carousel of multimedia cards sliding smoothl… | camera smooth move | transition morph 0.5s | made~ code / template render 93% · runner-up live action 6% | material~ mixed (includes real material): logo / b… | remake code render · Part 2
+#10 15.8-17.6 | story show evidence, Demonstrate batch translation int… | seen 3D perspective motion graphic presentation of a web applicat… | camera smooth move | made~ code / template render 96% · runner-up 3D render 19% | material~ mixed (includes real material): embedded… | remake code render · Part 2
+#11 17.6-18.2 | story show evidence, Demonstrate batch translation int… | seen A UI motion graphics shot showing a floating rounded white c… | act 平静 (light) · looks forward, speaking wit… | camera smooth move | transition zoom 0.2s | made~ code / template render 93% · runner-up 3D render 40% | material~ mixed (includes real material): embedded… | remake code render · Part 2
+#12 18.2-18.6 | story show evidence, Demonstrate batch translation int… | seen Multiple rectangular UI cards displaying a video lecture thu… | camera smooth move | transition morph 0.2s | made~ code / template render 99% · runner-up 3D render 43% | material~ mixed (includes real material): embedded… | remake code render · Part 2
+#13 18.6-20.2 | story show evidence, Demonstrate batch translation int… | seen Motion graphics display showing four UI card components arra… | camera smooth move | transition transition effect 0.2s | made~ code / template render 99% · runner-up 3D render 18% | material~ mixed (includes real material): embedded… | remake code render · Part 2
+#14 20.2-22.0 | story show evidence, Demonstrate batch translation int… | seen 3D perspective showcase of a software UI dashboard with an a… | camera smooth move | transition zoom 0.4s | made~ code / template render 97% · runner-up 3D render 5% | material~ rendered by the creator | remake code render · Part 2
+#15 22.0-22.9 | story show evidence, Demonstrate batch translation int… | seen Motion graphic UI demonstration showing a web library interf… | camera smooth move | transition zoom 0.4s | made~ code / template render 90% · runner-up screen recording / screenshot 9% | material~ mixed (includes real material): photo | remake code render · Part 2
+#16 22.9-23.9 | story show evidence, Demonstrate batch translation int… | seen A minimalist UI card with a rounded black button labeled 'Di… | camera smooth move | transition zoom 0.2s | made~ code / template render 94% · runner-up screen recording / screenshot 5% | material~ rendered by the creator | remake code render · Part 2
+#17 23.9-24.6 | story show evidence, Demonstrate batch translation int… | seen A light blue-to-deep blue gradient rounded button labeled 'D… | camera smooth move | transition transition effect | made~ code / template render 99% · runner-up 2D animation 10% | material~ mixed (includes real material): logo / b… | remake code render · Part 2
+#18 24.6-28.7 | story call to action, Final branding screen summarizin… | seen Minimalist corporate motion graphics on white background. A … | camera smooth move | transition spin 0.4s | made~ code / template render 100% · runner-up 2D animation 5% | material~ mixed (includes real material): logo / b… | remake code render · Part 2
+#19 28.7-33.0 | story call to action, Final branding screen summarizin… | seen Minimalist logo animation on a pure white background. A blue… | camera static | transition morph 0.4s | made~ code / template render 99% | material~ mixed (includes real material): logo / b… | remake code render · Part 2
+```

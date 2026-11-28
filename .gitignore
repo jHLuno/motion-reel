@@ -1,0 +1,8 @@
+.DS_Store
+out/
+frames-*/
+audio/
+node_modules/
+.env
+*.env
+refs/*.mp4

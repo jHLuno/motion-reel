@@ -1,0 +1,2 @@
+## Round 4  (final quality: 60 fps, blur 12, 16x9)  side sheet: out/check/side-r4.jpg, blur frames: out/check/blur-r4.jpg, spectrum: out/check/spec-r4.png
+Scores: hook 8 · idea 8 · reference 8 · composition 8 · type 8 · motion 8 · rhythm 8 · transitions 8 · sound 8 · finish 8
