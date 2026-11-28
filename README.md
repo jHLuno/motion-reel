@@ -93,6 +93,12 @@ REA_VLM_VIDEO_PART=video_url
 | `scripts/library.mjs` | find, add and compare against library entries |
 | `library/` | reference cards (rhythm, techniques, the bar) and example films with their `scene.js` |
 
+## Media pack (optional, not in this repository)
+
+Put sound effects, transitions, backgrounds, music and fonts into one folder with the subfolders `sfx/`,
+`transitions/`, `backgrounds/`, `music/`, `fonts/`, write its path into `~/.config/motion-assets/root`, then run
+`node scripts/assets.mjs index`. See `references/assets.md`.
+
 ## Updating
 
 Edit the installed copy, commit and push from it:

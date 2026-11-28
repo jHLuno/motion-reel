@@ -35,6 +35,8 @@ Sections: `intro` (no drums: let the hook play on SFX alone, then the beat lands
 `main`, `break` (pad only: a breath before the lift), `outro` (fades). `--hit=` puts a riser + sub drop on the
 lift; `--end=` rings a final chord where the end card lands.
 
+Real samples instead of synthesised effects: `--pack` (see `assets.md`).
+
 ## Cues come from the picture
 
 Every contact makes a sound; draw-ons and drifts are silent. In scene.js, cues read from `T`, so moving a cut moves

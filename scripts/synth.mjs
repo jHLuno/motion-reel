@@ -16,10 +16,15 @@
 // --cues      JSON [{t, sound, vol, pitch, pan}] from `render.mjs --cues`. Sounds:
 //             whoosh swoosh hit thud pop click tick type riser drop glitch chime sparkle swipe bloop
 //             Cues land ~25 ms early on purpose: sound late reads broken, slightly early reads synced.
+// --pack      use real samples from the media pack (assets.mjs) for these cue names where it has a matching category;
+//             the same --seed picks the same files. A cue may also name its own file: {t, sound, file: "/path.wav"}.
+//             Sounds with no category (or no pack on this machine) stay synthesised. Listen before you ship it.
+// --track-start=12.5  start the supplied track at this second; it fades out over the last second
 // Output is loudness-normalised to -14 LUFS / -1.5 dBTP with ffmpeg (social platforms' target).
 import { writeFileSync, readFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
+import { catalog, search } from './assets.mjs';
 
 const A = Object.fromEntries(process.argv.slice(2).map(a => { const i = a.indexOf('='); return i < 0 ? [a.replace(/^--/, ''), true] : [a.slice(2, i), a.slice(i + 1)]; }));
 const SR = 48000, out = A.out || 'audio/mix.wav';
@@ -130,10 +135,41 @@ if (mood !== 'none' && !A['sfx-only']) {
   const d = Math.round(0.011 * SR); for (let i = N - 1; i >= d; i--) R[i] = R[i] * 0.85 + music[i - d] * duck[i - d] * 0.15;
 }
 
+// ---- real samples (optional) ----
+const PACK_CATS = { whoosh: ['Whoosh', 2], swoosh: ['Swoosh', 1.5], swipe: ['Swoosh', 1], hit: ['Impact', 3], thud: ['Impact', 2], drop: ['Impact', 3],
+  click: ['Click', 0.6], tick: ['Switch', 0.6], pop: ['Button', 0.6], bloop: ['Button', 0.8], type: ['Keyboard Click', 0.6], riser: ['Rizer', 6], glitch: ['Glitch', 1.5] };
+const pack = A.pack ? await catalog() : null;
+if (A.pack && !pack) console.warn('synth: --pack given but no media pack on this machine; using synthesised sounds');
+// decode, cut the silence before the attack (a late sound reads broken) and after the tail, peak-normalise, cap length
+function sample(file, max = 6) {
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });
+  if (r.status || !r.stdout.length) return null;
+  const x = new Float32Array(r.stdout.buffer, r.stdout.byteOffset, r.stdout.length >> 2);
+  let peak = 0; for (const v of x) peak = Math.max(peak, Math.abs(v));
+  if (peak < 1e-3) return null;
+  let a = 0, b = x.length - 1; while (Math.abs(x[a]) < peak * 0.05) a++; while (Math.abs(x[b]) < peak * 0.02) b--;
+  const n = Math.min(b - a + 1, Math.round(max * SR)), fade = Math.min(n, Math.round(0.03 * SR));
+  return Float32Array.from({ length: n }, (_, i) => x[a + i] / peak * 0.9 * Math.min(1, (n - i) / fade));
+}
+const picked = new Map(), used = [];
+function fromPack(c) {
+  if (c.file) { const s = sample(c.file); if (!s) console.warn(`synth: cannot use ${c.file}`); else used.push(`${c.sound}=${c.file}`); return s; }
+  if (!pack || !PACK_CATS[c.sound]) return null;
+  if (picked.has(c.sound)) return picked.get(c.sound); // one file per sound per film: repeats stay consistent
+  const [cat, max] = PACK_CATS[c.sound];
+  const list = search(pack.items, 'sfx', [], { max, min: 0.05 }).filter(i => i.cat === cat);
+  let s = null, k = 0;
+  for (const ch of `${A.seed || 1}:${c.sound}`) k = (k * 31 + ch.charCodeAt(0)) >>> 0;
+  for (let t = 0; !s && t < Math.min(5, list.length); t++) { const it = list[(k + t) % list.length]; s = sample(join(pack.root, it.path), max); if (s) used.push(`${c.sound}=${it.path}`); }
+  picked.set(c.sound, s);
+  return s;
+}
+
 // ---- cues ----
 for (const c of cues) {
-  const f = FX[c.sound]; if (!f) { console.warn(`synth: unknown cue sound "${c.sound}" at ${c.t}s (have: ${Object.keys(FX).join(' ')})`); continue; }
-  let s = c.sound === 'riser' ? f(c.dur || 1.5) : c.dur ? f(c.dur) : f();
+  const real = fromPack(c);
+  const f = real ? () => real : FX[c.sound]; if (!f) { console.warn(`synth: unknown cue sound "${c.sound}" at ${c.t}s (have: ${Object.keys(FX).join(' ')})`); continue; }
+  let s = real ? real : c.sound === 'riser' ? f(c.dur || 1.5) : c.dur ? f(c.dur) : f();
   if (c.pitch && c.pitch !== 1) { const p = c.pitch, n = Math.floor(s.length / p), r = new Float32Array(n); for (let i = 0; i < n; i++) r[i] = s[Math.floor(i * p)]; s = r; }
   // a riser ends ON its cue time; everything else starts ~25 ms early
   const t = c.sound === 'riser' ? c.t - s.length / SR : c.t - 0.025;
@@ -142,10 +178,11 @@ for (const c of cues) {
 
 // ---- supplied track underneath ----
 if (A.track) {
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', A.track, '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
+  const r = spawnSync('ffmpeg', ['-v', 'error', ...(A['track-start'] ? ['-ss', A['track-start']] : []), '-i', A.track, '-vn', '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
   if (r.status) { console.error(r.stderr.toString()); process.exit(1); }
   const f = new Float32Array(r.stdout.buffer, r.stdout.byteOffset, r.stdout.length / 4), v = +(A['track-vol'] || 0.8);
-  for (let i = 0; i < N && 2 * i + 1 < f.length; i++) { L[i] += f[2 * i] * v; R[i] += f[2 * i + 1] * v; }
+  const end = Math.round(dur * SR), tail = A.loop ? 0 : Math.min(SR, end);
+  for (let i = 0; i < N && 2 * i + 1 < f.length; i++) { const g = v * (tail ? Math.max(0, Math.min(1, (end - i) / tail)) : 1); L[i] += f[2 * i] * g; R[i] += f[2 * i + 1] * g; }
 }
 
 // ---- loop: fold the ringing tail past the end back onto the start, so the seam is inaudible ----
@@ -169,3 +206,4 @@ if (ln.status) { console.warn('synth: ffmpeg loudnorm failed; keeping the un-nor
 rmSync(raw, { force: true });
 const what = A['sfx-only'] || mood === 'none' ? `SFX only${A.track ? ' over ' + A.track : ''}` : `${mood} ${bpm} BPM in ${A.key || 'A'} ${minor ? 'minor' : 'major'}, sections ${sections.map(s => s.k + ' ' + s.a + '-' + s.b).join(', ')}`;
 console.log(`wrote ${out}: ${dur.toFixed(2)} s, ${what}, ${cues.length} cues`);
+for (const u of used) console.log('  sample ' + u);

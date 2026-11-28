@@ -119,6 +119,12 @@ the other examples: genre, tags, format, numbers, `scores`, `made_against`), `sc
 `style_guide.md`, `SPEC.md`, `BRIEF.md` and the master sheet as `sheet.jpg`; then `library.mjs index`. Write its
 card's "Showpieces" table so the next film can find and borrow them.
 
+## Media pack
+
+If `node "$SKILL/scripts/assets.mjs" where` prints a folder, this machine has real sound effects, transitions,
+backgrounds, music and fonts: read `references/assets.md` at gate 2 and use them (`synth.mjs --pack`,
+`transitions.mjs`). Without a pack nothing changes.
+
 ## Hard rules for scene.js
 
 1. **Pure function of `t`.** Frames render in parallel and out of order. No state between frames, no
