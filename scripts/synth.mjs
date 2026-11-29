@@ -191,7 +191,9 @@ if (A.loop) { const end = Math.round(dur * SR); for (let i = end; i < N; i++) { 
 
 // ---- master: soft clip, write, loudnorm ----
 const pcm = Buffer.alloc(NOUT * 4); let peak = 0;
-for (let i = 0; i < NOUT; i++) { const l = Math.tanh(L[i] * 0.9), r = Math.tanh(R[i] * 0.9); peak = Math.max(peak, Math.abs(l), Math.abs(r)); pcm.writeInt16LE(Math.round(l * 32000), 4 * i); pcm.writeInt16LE(Math.round(r * 32000), 4 * i + 2); }
+// effects over someone's finished soundtrack (a voice) must not saturate it: only clamp there
+const shape = A['sfx-only'] && A.track ? v => Math.max(-1, Math.min(1, v)) : v => Math.tanh(v * 0.9);
+for (let i = 0; i < NOUT; i++) { const l = shape(L[i]), r = shape(R[i]); peak = Math.max(peak, Math.abs(l), Math.abs(r)); pcm.writeInt16LE(Math.round(l * 32000), 4 * i); pcm.writeInt16LE(Math.round(r * 32000), 4 * i + 2); }
 const hdr = Buffer.alloc(44); hdr.write('RIFF', 0); hdr.writeUInt32LE(36 + pcm.length, 4); hdr.write('WAVEfmt ', 8); hdr.writeUInt32LE(16, 16); hdr.writeUInt16LE(1, 20); hdr.writeUInt16LE(2, 22); hdr.writeUInt32LE(SR, 24); hdr.writeUInt32LE(SR * 4, 28); hdr.writeUInt16LE(4, 32); hdr.writeUInt16LE(16, 34); hdr.write('data', 36); hdr.writeUInt32LE(pcm.length, 40);
 mkdirSync(dirname(out) || '.', { recursive: true });
 const raw = out.replace(/\.wav$/, '') + '.raw.wav'; writeFileSync(raw, Buffer.concat([hdr, pcm]));
