@@ -15,7 +15,13 @@
 // --seed=7    variation in the arp and drum fills; same seed = same audio
 // --cues      JSON [{t, sound, vol, pitch, pan}] from `render.mjs --cues`. Sounds:
 //             whoosh swoosh hit thud pop click tick type riser drop glitch chime sparkle swipe bloop
-//             Cues land ~25 ms early on purpose: sound late reads broken, slightly early reads synced.
+//             Each sound is placed by its measured shape, so what you hear lands on the cue: hits, clicks, pops and
+//             every other short sound put their attack (onset) on it; whoosh, swoosh and swipe put their loudest
+//             point on it; a riser ends on it. Pack samples and `file:` cues are measured the same way. A cue can
+//             override with align: 'onset' | 'peak' | 'end' | 'start'.
+// --lead=0.008 every cue sounds this many seconds early (default 8 ms, half a frame at 60 fps): sound may lead
+//             the picture by up to a frame and must never lag. --lead=0 puts it exactly on the cue.
+// --align-log print where each cue's sound was anchored
 // --pack      use real samples from the media pack (assets.mjs) for these cue names where it has a matching category;
 //             the same --seed picks the same files. A cue may also name its own file: {t, sound, file: "/path.wav"}.
 //             Sounds with no category (or no pack on this machine) stay synthesised. Listen before you ship it.
@@ -165,14 +171,54 @@ function fromPack(c) {
   return s;
 }
 
+// ---- cue alignment: where in a sound the cue time sits ----
+// envelope: RMS over `win` seconds, one value per millisecond
+function envelope(s, win) {
+  const hop = SR / 1000, n = Math.ceil(s.length / hop), w = Math.max(1, Math.round(win * SR)), e = new Float32Array(n);
+  const sq = new Float64Array(s.length + 1); for (let i = 0; i < s.length; i++) sq[i + 1] = sq[i] + s[i] * s[i];
+  for (let k = 0; k < n; k++) { const c = Math.round(k * hop), a = Math.max(0, c - (w >> 1)), b = Math.min(s.length, a + w); e[k] = Math.sqrt((sq[b] - sq[a]) / Math.max(1, b - a)); }
+  return e;
+}
+// attack: the first strong rise of a peak-follower envelope (instant attack, 25 ms release, so a low tone's own
+// cycles don't count as rises): the first 1 ms step whose rise over 5 ms is at least half the sound's biggest rise,
+// walked back down its slope to where it starts. A soft lead-in (a pre-swell, room tone) rises too little to count;
+// a file holding a press and a release lines up on the press.
+function onsetOf(s) {
+  const hop = SR / 1000, n = Math.ceil(s.length / hop), e = new Float32Array(n), rel = Math.exp(-1 / (0.025 * SR));
+  let f = 0;
+  for (let i = 0; i < s.length; i++) { f = Math.max(Math.abs(s[i]), f * rel); const k = Math.floor(i / hop); if (f > e[k]) e[k] = f; }
+  const rise = new Float32Array(n); let best = 0;
+  for (let i = 0; i < n; i++) {
+    let lo = i < 5 ? 0 : e[i]; // before the sound starts is silence
+    for (let j = Math.max(0, i - 5); j < i; j++) lo = Math.min(lo, e[j]);
+    rise[i] = e[i] - lo; best = Math.max(best, rise[i]);
+  }
+  if (best < 1e-6) return 0;
+  let k = 0; while (k < n - 1 && rise[k] < 0.5 * best) k++;
+  while (k < n - 1 && rise[k + 1] > rise[k]) k++; // to the top of that rise
+  let j = k; while (j > 0 && e[j - 1] < e[j] && e[j - 1] > 0.12 * e[k]) j--;
+  // the first sample of that rise clearly above the level before it
+  const base = j > 0 ? e[j - 1] : 0, floor = base + 0.1 * (e[k] - base);
+  let i0 = Math.max(0, Math.round((j - 1) * hop)); while (i0 < s.length - 1 && Math.abs(s[i0]) < floor) i0++;
+  return i0;
+}
+// loudest point of a swept sound, on a 30 ms envelope so one spike doesn't win
+function peakOf(s) { const e = envelope(s, 0.03); let k = 0; for (let i = 1; i < e.length; i++) if (e[i] > e[k]) k = i; return Math.min(s.length - 1, Math.round(k * SR / 1000)); }
+const ALIGN = { whoosh: 'peak', swoosh: 'peak', swipe: 'peak', riser: 'end' };
+const lead = +(A.lead ?? 0.008), aligned = { onset: 0, peak: 0, end: 0, start: 0 };
+
 // ---- cues ----
 for (const c of cues) {
   const real = fromPack(c);
   const f = real ? () => real : FX[c.sound]; if (!f) { console.warn(`synth: unknown cue sound "${c.sound}" at ${c.t}s (have: ${Object.keys(FX).join(' ')})`); continue; }
   let s = real ? real : c.sound === 'riser' ? f(c.dur || 1.5) : c.dur ? f(c.dur) : f();
   if (c.pitch && c.pitch !== 1) { const p = c.pitch, n = Math.floor(s.length / p), r = new Float32Array(n); for (let i = 0; i < n; i++) r[i] = s[Math.floor(i * p)]; s = r; }
-  // a riser ends ON its cue time; everything else starts ~25 ms early
-  const t = c.sound === 'riser' ? c.t - s.length / SR : c.t - 0.025;
+  // measured after the pitch shift, which moves the attack and the peak
+  const how = ['onset', 'peak', 'end', 'start'].includes(c.align) ? c.align : ALIGN[c.sound] || 'onset';
+  const at = how === 'end' ? s.length : how === 'peak' ? peakOf(s) : how === 'onset' ? onsetOf(s) : 0;
+  aligned[how]++;
+  const t = c.t - lead - at / SR;
+  if (A['align-log']) console.log(`  cue ${c.t.toFixed(3)} s ${c.sound}${c.file ? ' (file)' : real ? ' (pack)' : ''}: ${how} at ${(at / SR * 1000).toFixed(1)} ms into the sound, starts at ${t.toFixed(3)} s`);
   stereo(t, s, c.vol ?? 0.5, c.pan || 0);
 }
 
@@ -207,5 +253,5 @@ const ln = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', raw, '-af', af, '-ar'
 if (ln.status) { console.warn('synth: ffmpeg loudnorm failed; keeping the un-normalised mix\n' + ln.stderr); writeFileSync(out, Buffer.concat([hdr, pcm])); }
 rmSync(raw, { force: true });
 const what = A['sfx-only'] || mood === 'none' ? `SFX only${A.track ? ' over ' + A.track : ''}` : `${mood} ${bpm} BPM in ${A.key || 'A'} ${minor ? 'minor' : 'major'}, sections ${sections.map(s => s.k + ' ' + s.a + '-' + s.b).join(', ')}`;
-console.log(`wrote ${out}: ${dur.toFixed(2)} s, ${what}, ${cues.length} cues`);
+console.log(`wrote ${out}: ${dur.toFixed(2)} s, ${what}, ${cues.length} cues` + (cues.length ? ` (anchored: ${Object.entries(aligned).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(', ')}; lead ${(lead * 1000).toFixed(0)} ms)` : ''));
 for (const u of used) console.log('  sample ' + u);

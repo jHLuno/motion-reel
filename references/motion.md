@@ -42,7 +42,9 @@ Tiny overshoot on UI, none on type. Any value with more than one target uses M.t
 | A pop / reveal | the change in 2-4 frames, then a hold. Ease the settle, not the change |
 | Stagger in a group | 30-80 ms; the most important item first |
 | Anticipation | 3-6 frames the opposite way before a big move |
-| Hold on a read (a line of copy) | words / 3 + 0.6 s minimum; keep it alive (drift, breathing scale ±1.5%) |
+| Hold on a read (a line of copy) | letters / 15 + 1.5 s after it lands; captions >= max(1.8 s, speech + 0.6 s); title cards >= 4 s; keep it alive (drift, breathing ±1.5%) |
+| Siblings (no twinning) | never the same curve, phase and amount: offset seeds and phases, stagger, vary amplitude ±10-20 % |
+| A landing | hold ~0.25 s before the next move; never cut on the impact frame |
 | Cursor | arrives 2-3 frames before the click; click = squash 0.94-0.96 for 3 frames |
 | End card | 1.2-2 s, everything settled, one element still breathing |
 

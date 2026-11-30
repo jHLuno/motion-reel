@@ -15,7 +15,8 @@ dozens to 160+ model calls and hours of iteration. Iteration is the method, not 
    rhythm.md lists fewer cuts (morphs between same-coloured states don't register) and no change curve: compare
    key-frame counts and mean motion (`qc.mjs` prints it) instead. A film far sparser than
    its reference reads as slow and cheap even when every frame is clean.
-4. Score each line of the rubric 1-10, honestly. A score is a claim about pixels you saw; quote what you saw.
+4. From the first full render on, the scores come from an **independent jury** (`jury.md`): a fresh subagent that did
+   not build the film. Before that, score each line of the rubric 1-10 yourself, honestly. A score is a claim about pixels you saw; quote what you saw.
 5. Write the 3 worst problems, each as: where (time / shot), what is wrong, the fix. Fix only those three.
 6. Re-render and re-score. Stop at 8+ everywhere, or after 5 rounds; then report the remaining scores to the user
    rather than calling the film finished. Fixes in a round should be the cheapest that move the score: re-render

@@ -5,9 +5,22 @@
 | Request | Kind | What it needs |
 |---|---|---|
 | "make a showreel", "show what you can do" | **Engine test** | Nothing: it tests the setup, not an idea. Say so, make it fast, then offer a real brief. Everybody's one-liner reel rhymes with everybody else's |
-| a product, a URL, an app, a launch | **Brand film** | The product's real screenshots, logo, copy and colours (gather them yourself from the URL), music |
+| a product, a URL, an app, a launch | **Brand film** | The product's real screenshots, logo, copy and colours (gather them yourself from the URL), music; follow `launch.md` and ask story-led or demo-led |
 | an interface, a feature, a flow | **UI film** | A state list: one shape morphing through the product's states (`spec.md`) |
 | a story, a song, a history, a character | **Long film** | The full director's brief below, gates between stages, often subagents per chapter |
+
+## Four decisions every brief makes
+
+1. **Demonstrate, don't claim.** The logline says how the film *shows* the idea working: a mechanism on screen
+   (a list emptying, a timer racing, a shape becoming the product), never adjectives. The four most-liked Claude-made
+   films were demonstrations. Offer the showreel angle when it fits: "show off what X can do as if it were its showreel".
+2. **A relay object.** One element that carries through every shot (a dot, a shape, a cursor, a colour with one
+   meaning). It is what makes a film feel like one film.
+3. **A sonic signature.** One recurring sound (a tuned tick, a chime, a specific whoosh) that belongs to the product.
+4. **The ban list.** Copy it into `style_guide.md` under "Never". The brief may unban one item, with a reason:
+   shockwave rings, particle bursts, RGB split, camera shake, lens flares, neon glows, grid floors, bouncy easing,
+   crossfades between shots, blur-ins, glossy spheres, cinematic corridors, hyperspace tunnels, generic SaaS
+   illustration, cyberpunk, AI gradients as a background, centred text on a gradient, everything fading in.
 
 ## Intake: one message, only questions whose answers change the film
 
@@ -28,6 +41,8 @@ under "Assumed". One wrong guess costs one round; a wrong film costs all of them
 
 **The film in one line:** <logline + the turn or joke. Every later choice gets checked against this line.>
 **For / where:** <audience> on <platform>, <format(s)>, <length> s
+**How it demonstrates (not claims):** <the mechanism on screen>
+**Relay object:** <...>   **Sonic signature:** <...>   **Style:** <name from styles.md>
 **The one thing the viewer must remember:** <a product name, a feature, a feeling>
 
 ## References

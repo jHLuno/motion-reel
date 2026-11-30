@@ -11,10 +11,23 @@
 //   node render.mjs --verify                         renders sample frames twice, out of order, in two tabs; fails if
 //                                                    any frame differs (state carried between frames, Math.random, Date)
 //   node render.mjs --cues                           writes cues.json from the page's cue() calls (for synth.mjs)
+//   node render.mjs --texts                          writes texts.json from the page's texts() (10 samples a second):
+//                                                    qc.mjs reads it for read time and the safe area. --video writes
+//                                                    out/<name>-<format>.texts.json next to the MP4 by itself
+//   node render.mjs --probe=1.2,3.4 --expr="..."     numbers before frames: seeks to each time and prints the page
+//                                                    expression as JSON, one line per time (`t` is in scope).
+//                                                    --probe=2:3 probes every frame in a span. Example:
+//                                                    --probe=2:2.5 --expr="({x: window.cardX, w: L.safe.w})"
 // Make:
 //   node render.mjs --video [--range=0:4]            frames (parallel, resumable) -> out/<name>-<format>.mp4 with audio
 //   node render.mjs --video --formats                every format in VIDEO.formats, same timeline
-//   node render.mjs --video --blur=4 [--shutter=0.5] motion blur: 4 sub-frames per frame, averaged (or VIDEO.motionBlur)
+//   node render.mjs --video --blur=4 [--shutter=0.5] motion blur: 4 sub-frames per frame (or VIDEO.motionBlur)
+//   node render.mjs --video --blur=auto              adaptive motion blur (the default when VIDEO.motionBlur is unset or
+//                                                    'auto'): a quick quarter-size pass measures how far things move
+//                                                    each frame, and each frame gets 1..48 sub-frames so neighbouring
+//                                                    samples are at most --blur-px=6 px apart (--blur-max=16; --blur=high: 3 px / 48). Sub-frames
+//                                                    never cross a shot() boundary. They are summed exactly, averaged in
+//                                                    floating point, TPDF-dithered and quantised once (no 8-bit banding).
 //   A full render deletes its frame folder afterwards (--keep-frames keeps it); --range renders keep theirs for resuming.
 // Flags: --format=9x16|1x1|16x9|4x5|WxH  --fps=30 (preview renders)  --workers=4  --out=path  --page=index.html
 //        --chrome=<path> or CHROME_PATH  --crf=16  --scale=0.5 (sheets: thumbnail size factor)
@@ -24,7 +37,8 @@ import { dirname, resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { homedir, tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
-import { inflateSync } from 'node:zlib';
+import { Worker } from 'node:worker_threads';
+import { inflateSync, deflateSync, crc32 } from 'node:zlib';
 
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const i = a.indexOf('='); return i < 0 ? [a.replace(/^--/, ''), true] : [a.slice(2, i), a.slice(i + 1)]; }));
 const die = m => { console.error('render: ' + m); process.exit(1); };
@@ -104,9 +118,9 @@ async function openTab(cdp, format, tag = '') {
   return tab;
 }
 
-async function frame(tab, t, format = 'jpeg', quality = 92) {
+async function frame(tab, t, format = 'jpeg', quality = 92, scale = 1) {
   await tab.ev(`window.__seek(${t}).then(() => new Promise(r => requestAnimationFrame(() => r(1))))`);
-  const { data } = await tab.send('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality } : {}), clip: { x: 0, y: 0, width: tab.info.W, height: tab.info.H, scale: 1 }, captureBeyondViewport: false, fromSurface: true });
+  const { data } = await tab.send('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality } : { optimizeForSpeed: true }), clip: { x: 0, y: 0, width: tab.info.W, height: tab.info.H, scale }, captureBeyondViewport: false, fromSurface: true });
   return Buffer.from(data, 'base64');
 }
 
@@ -141,6 +155,21 @@ try {
   if (args.cues) {
     const out = args.out || 'cues.json'; writeFileSync(out, JSON.stringify(info.cues, null, 1));
     console.log(`${out}: ${info.cues.length} cues`);
+  } else if (args.texts && !args.video) {
+    if (!info.texts) die('scene.js never called texts((t, L) => [...]): nothing to sample (see the top of lib/engine.js)');
+    const out = args.out || 'texts.json', tx = await sampleTexts(probe, dur, fmtName);
+    writeFileSync(out, JSON.stringify(tx));
+    console.log(`${out}: ${tx.items.length} texts (${['title', 'caption', 'label'].map(k => `${tx.items.filter(i => i.kind === k).length} ${k}`).join(', ')})`);
+  } else if (args.probe) {
+    if (!args.expr || args.expr === true) die('--probe needs --expr="<page expression>", e.g. --expr="L.safe"');
+    let ts;
+    if (String(args.probe).includes(':')) { const [p0, p1] = span(args.probe); ts = []; for (let i = Math.round(p0 * fps); i <= Math.round(p1 * fps); i++) ts.push(+(i / fps).toFixed(6)); }
+    else ts = nums(args.probe);
+    for (const t of ts) {
+      const value = await probe.ev(`(async () => { await window.__seek(${t}); const t = ${t}; return (${args.expr}); })()`);
+      console.log(JSON.stringify({ t, value }));
+    }
+    if (probe.errors.length) die('page threw during --probe');
   } else if (args.sheet) {
     let ts;
     if (args.sheet === 'auto' || args.sheet === true) {
@@ -189,43 +218,103 @@ try {
 
   async function video(format) {
     const tab0 = format === (args.format || null) ? probe : await openTab(cdp, format);
-    const inf = tab0.info, name = format || fmtName;
+    const inf = tab0.info, name = format || fmtName, W = inf.W, H = inf.H;
     const [a, b] = args.range ? span(args.range) : [0, dur];
     const dir = `${outDir}/frames-${name}`; mkdirSync(dir, { recursive: true });
-    // cached frames are reused only while size, fps and every source file are unchanged; any edit re-renders all
-    // motion blur: N sub-frames per frame spread over the shutter (0.5 = a 180-degree film shutter), averaged by ffmpeg
-    const N = Math.max(1, Math.round(+(args.blur ?? inf.motionBlur ?? 1))), shutter = +(args.shutter ?? inf.shutter ?? 0.5);
-    const stamp = `${inf.W}x${inf.H}@${fps}b${N}s${shutter}#${sourceHash()}`, sf = `${dir}/.stamp`;
-    if (existsSync(sf) && readFileSync(sf, 'utf8') !== stamp) console.log(`  sources or size changed since the last render: discarding cached frames`);
-    if (existsSync(sf) && readFileSync(sf, 'utf8') !== stamp) { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); }
+    // motion blur: sub-frames spread over the shutter (0.5 = a 180-degree film shutter). 'auto' measures the motion
+    // of every frame and picks the sub-frame count per frame; a number is a fixed count (1 = off)
+    const blur = args.blur ?? inf.motionBlur ?? 'auto', shutter = Math.max(0, +(args.shutter ?? inf.shutter ?? 0.5));
+    const auto = (String(blur) === 'auto' || String(blur) === 'high') && shutter > 0, NFIX = auto ? 0 : shutter > 0 ? Math.max(1, Math.min(64, Math.round(+blur || 1))) : 1;
+    // default 6 px / 16 sub-frames: smooth trails at ~2.3x the speed of 3 px / 48 (measured on a whip: 13.9 s vs 31.9 s);
+    // 'high' (VIDEO.motionBlur or --blur=high) keeps 3 px / 48 for final masters with very fast moves
+    const HIGH = String(blur) === 'high';
+    const PX = Math.max(0.5, +(args['blur-px'] || (HIGH ? 3 : 6))), NMAX = Math.max(1, Math.min(64, Math.round(+(args['blur-max'] || (HIGH ? 48 : 16)))));
+    // cached frames are reused only while size, fps, blur settings and every source file are unchanged
+    const stamp = `v2 ${W}x${H}@${fps} blur=${auto ? `auto/${PX}px/${NMAX}` : NFIX} s${shutter}#${sourceHash()}`, sf = `${dir}/.stamp`;
+    if (existsSync(sf) && readFileSync(sf, 'utf8') !== stamp) { console.log(`  sources, size or blur changed since the last render: discarding cached frames`); rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); }
     writeFileSync(sf, stamp);
-    const first = Math.round(a * fps), last = Math.min(Math.round(dur * fps) - 1, Math.round(b * fps) - 1);
-    const fileOf = k => `${dir}/f${String(k).padStart(7, '0')}.jpg`;
-    const timeOf = k => { const i = Math.floor(k / N), j = k % N; return Math.min(dur - 1e-6, Math.max(0, i / fps + (N > 1 ? ((j - (N - 1) / 2) / N) * shutter / fps : 0))); };
-    const todo = []; for (let k = first * N; k <= last * N + N - 1; k++) if (!existsSync(fileOf(k)) || statSync(fileOf(k)).size < 500) todo.push(k);
-    const workers = Math.max(1, Math.min(+(args.workers || 4), todo.length));
-    console.log(`${name}: ${todo.length} ${N > 1 ? `sub-frames (${N} per frame, shutter ${shutter})` : 'frames'} to render (${(last - first + 1) * N - todo.length} cached), ${workers} workers`);
+    const nAll = Math.round(dur * fps), first = Math.round(a * fps), last = Math.min(nAll - 1, Math.round(b * fps) - 1);
+    const fileOf = i => `${dir}/f${String(i).padStart(7, '0')}.png`;
+    const cuts = [...new Set(inf.shots.map(s => s.t))].filter(t => t > 0 && t < dur).sort((x, y) => x - y);
+    const crosses = (t0, t1) => cuts.some(c => c > t0 + 1e-9 && c <= t1 + 1e-9);
+    const todo = []; for (let i = first; i <= last; i++) if (!existsSync(fileOf(i)) || statSync(fileOf(i)).size < 100) todo.push(i);
+    const workers = Math.max(1, Math.min(+(args.workers || 4), todo.length || 1));
     const tabs = [tab0]; while (tabs.length < workers) tabs.push(await openTab(cdp, format, '#' + tabs.length));
-    let next = 0, done = 0; const start = Date.now();
-    await Promise.all(tabs.map(async tab => {
-      while (next < todo.length) {
-        const k = todo[next++], buf = await frame(tab, timeOf(k), 'jpeg', 95);
-        writeFileSync(fileOf(k) + '.tmp', buf); renameSync(fileOf(k) + '.tmp', fileOf(k));
-        if (++done % (fps * 2) === 0 || done === todo.length) { const el = (Date.now() - start) / 1000; console.log(`  ${done}/${todo.length}  ${(el / done * 1000).toFixed(0)} ms/frame  eta ${((todo.length - done) * el / done).toFixed(0)} s`); }
+    if (inf.texts) { const tf = `${outDir}/${inf.name}-${name}.texts.json`; mkdirSync(outDir, { recursive: true }); writeFileSync(tf, JSON.stringify(await sampleTexts(tab0, dur, name))); }
+
+    // ---- how many sub-frames each frame gets ----
+    let count = () => NFIX;
+    if (auto && todo.length) {
+      const mf = `${dir}/.motion.json`, need = new Set();
+      for (const i of todo) { need.add(i - 1); need.add(i); }
+      let motion = existsSync(mf) ? JSON.parse(readFileSync(mf, 'utf8')) : {};
+      const pairs = [...need].filter(k => k >= 0 && k + 1 < nAll && !(k in motion) && !crosses(k / fps, (k + 1) / fps)).sort((x, y) => x - y);
+      if (pairs.length) {
+        const t0 = Date.now(), AS = 0.25;
+        // contiguous runs of frames, split across the tabs; each tab keeps its previous frame so a pair costs one capture
+        const runs = []; for (const k of pairs) { const r = runs[runs.length - 1]; if (r && r[1] === k) r[1] = k + 1; else runs.push([k, k + 1]); }
+        const jobs = []; const per = Math.max(8, Math.ceil(pairs.length / tabs.length / 4));
+        for (const [r0, r1] of runs) for (let k = r0; k < r1; k += per) jobs.push([k, Math.min(r1, k + per)]);
+        let jn = 0;
+        await Promise.all(tabs.map(async tab => {
+          while (jn < jobs.length) {
+            const [j0, j1] = jobs[jn++]; let prev = null;
+            for (let i = j0; i <= j1; i++) {
+              const g = grey(decodePNG(await frame(tab, Math.min(dur - 1e-6, i / fps), 'png', 0, AS)));
+              if (prev && !crosses((i - 1) / fps, i / fps)) motion[i - 1] = +Math.min(9999, displacement(prev, g) / AS).toFixed(1); // 9999: too fast to measure
+              prev = g;
+            }
+          }
+        }));
+        writeFileSync(mf, JSON.stringify(motion));
+        console.log(`  motion pass: ${pairs.length} frame pairs at quarter size in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
       }
-    }));
+      const at = k => motion[k] ?? 0;
+      count = i => { const px = Math.max(at(i - 1), at(i)); return Math.max(1, Math.min(NMAX, Math.ceil(px * shutter / PX - 1e-6))); };
+    }
+    // sub-frame times for frame i: centred on it, spread over the shutter, clipped at shot boundaries so a sample of one
+    // shot never mixes into the next; a clipped shutter gets proportionally fewer samples
+    const subTimes = i => {
+      const ti = i / fps, N = count(i);
+      if (N <= 1) return [Math.min(dur - 1e-6, ti)];
+      const half = shutter / fps / 2; let lo = ti - half, hi = ti + half;
+      for (const c of cuts) { if (c <= ti + 1e-9 && c > lo) lo = c; if (c > ti + 1e-9 && c < hi) hi = c - 1e-4; }
+      lo = Math.max(0, lo); hi = Math.min(dur - 1e-6, hi);
+      const n = Math.max(1, Math.round(N * (hi - lo) / (2 * half)));
+      return n <= 1 ? [Math.min(dur - 1e-6, ti)] : Array.from({ length: n }, (_, j) => lo + (j + 0.5) / n * (hi - lo));
+    };
+    const hist = [0, 0, 0, 0]; let subs = 0, nmax = 1;
+    for (const i of todo) { const n = subTimes(i).length; subs += n; nmax = Math.max(nmax, n); hist[n <= 1 ? 0 : n <= 8 ? 1 : n <= 24 ? 2 : 3]++; }
+    console.log(`${name}: ${todo.length} frames to render (${last - first + 1 - todo.length} cached), ${subs} screenshots, ${workers} workers; ` +
+      (auto ? `adaptive blur (shutter ${shutter}, <= ${PX} px between samples): ${hist[0]} frames x1, ${hist[1]} x2-8, ${hist[2]} x9-24, ${hist[3]} x25+, max ${nmax}`
+        : NFIX > 1 ? `${NFIX} sub-frames per frame, shutter ${shutter}` : 'no motion blur'));
+
+    let next = 0, done = 0; const start = Date.now();
+    // one blender thread per tab: it decodes each sub-frame while the tab captures the next one
+    const pool = subs > todo.length ? tabs.map(() => blender()) : [];
+    try {
+      await Promise.all(tabs.map(async (tab, w) => {
+        while (next < todo.length) {
+          const i = todo[next++], ts = subTimes(i);
+          let buf;
+          if (ts.length === 1) buf = await frame(tab, ts[0], 'png');
+          else { for (const t of ts) pool[w].add(await frame(tab, t, 'png')); buf = await pool[w].end(i + 1); }
+          writeFileSync(fileOf(i) + '.tmp', buf); renameSync(fileOf(i) + '.tmp', fileOf(i));
+          if (++done % (fps * 2) === 0 || done === todo.length) { const el = (Date.now() - start) / 1000; console.log(`  ${done}/${todo.length}  ${(el / done * 1000).toFixed(0)} ms/frame  eta ${((todo.length - done) * el / done).toFixed(0)} s`); }
+        }
+      }));
+    } finally { for (const b of pool) b.close(); }
     if (tabs.some(t => t.errors.length)) die('page threw while rendering; frames are suspect. Fix the errors above and re-run.');
     const out = args.out && formats1() ? args.out : `${outDir}/${inf.name}-${name}${args.range ? `-${a}-${b}` : ''}.mp4`;
     const audio = inf.audio && existsSync(resolve(inf.audio)) ? resolve(inf.audio) : '';
     if (inf.audio && !audio) console.warn(`  warning: VIDEO.audio is ${inf.audio} but the file does not exist; rendering silent`);
-    const blurVf = N > 1 ? `tmix=frames=${N},select='eq(mod(n\\,${N})\\,${N - 1})',setpts=N/(${fps}*TB),` : '';
-    await run('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps * N), '-start_number', String(first * N), '-i', `${dir}/f%07d.jpg`,
+    await run('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-start_number', String(first), '-i', `${dir}/f%07d.png`,
       ...(audio ? ['-ss', String(a), '-t', String(b - a), '-i', audio, '-map', '0:v', '-map', '1:a', '-c:a', 'aac', '-b:a', '256k', '-shortest'] : []),
       '-frames:v', String(last - first + 1), // screenshots are full-range sRGB: convert to limited-range BT.709 and tag it, or players show crushed or washed colours
-      '-vf', blurVf + 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-r', String(fps), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
+      '-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-r', String(fps), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
       '-c:v', 'libx264', '-preset', 'slow', '-crf', String(args.crf || 16), '-movflags', '+faststart', out]);
     console.log(`wrote ${out}${audio ? ' (with ' + inf.audio + ')' : ' (silent)'}`);
-    // a full render's frames run to gigabytes (sub-frames x fps x seconds); keep them only for partial renders or on request
+    // a full render's frames run to gigabytes; keep them only for partial renders or on request
     if (!args.range && !args['keep-frames']) { rmSync(dir, { recursive: true, force: true }); console.log(`  removed ${dir} (pass --keep-frames to keep it)`); }
   }
   function formats1() { return !args.formats; }
@@ -241,7 +330,103 @@ function sourceHash() {
   walk(root); return h.digest('hex').slice(0, 12);
 }
 
-// minimal PNG decoder (8-bit RGB/RGBA, as Chrome writes them) for --verify
+// texts() sampled at 10 Hz, grouped into one item per text (by id, else kind + text) with its box at every sample
+async function sampleTexts(tab, dur, format) {
+  const rate = 10, samples = await tab.ev(`(() => { const o = []; for (let i = 0; i <= ${Math.floor(dur * rate)}; i++) { const t = Math.min(${dur}, i / ${rate}); o.push([t, window.__texts(t) || []]); } return o; })()`);
+  const open = new Map(), items = [];
+  for (const [t, list] of samples) {
+    const seen = new Set();
+    for (const x of list) {
+      const key = x.id != null ? 'id:' + x.id : x.kind + '|' + x.text; if (seen.has(key)) continue; seen.add(key);
+      let it = open.get(key);
+      if (!it) { it = { text: x.text, kind: x.kind, ...(x.id != null ? { id: x.id } : {}), start: +t.toFixed(2), end: 0, boxes: [] }; open.set(key, it); items.push(it); }
+      if (x.text.length > it.text.length) it.text = x.text; // a line typed on: judge the full line
+      it.end = +Math.min(dur, t + 1 / rate).toFixed(2); it.boxes.push([+t.toFixed(2), x.x, x.y, x.w, x.h]);
+    }
+    for (const k of [...open.keys()]) if (!seen.has(k)) open.delete(k);
+  }
+  const { W, H, safe, shots } = tab.info;
+  return { version: 1, format, W, H, duration: dur, rate, safe, shots, items };
+}
+
+// grey (0..255 floats) from a decoded PNG
+function grey(img) { const n = img.w * img.h, g = new Float32Array(n), p = img.px, k = img.bpp; for (let i = 0; i < n; i++) g[i] = 0.299 * p[i * k] + 0.587 * p[i * k + 1] + 0.114 * p[i * k + 2]; g.w = img.w; g.h = img.h; return g; }
+function half(g) { const w = g.w >> 1, h = g.h >> 1, o = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = 2 * y * g.w + 2 * x; o[y * w + x] = (g[i] + g[i + 1] + g[i + g.w] + g[i + g.w + 1]) / 4; } o.w = w; o.h = h; return o; }
+// mean absolute difference of an s x s block of A at (x, y) against B shifted by (dx, dy); Infinity off the image
+function sad(A, B, x, y, s, dx, dy, limit = Infinity) {
+  const w = A.w; if (x + dx < 0 || y + dy < 0 || x + dx + s > w || y + dy + s > A.h) return Infinity;
+  let t = 0; const lim = limit * s * s;
+  for (let j = 0; j < s; j++) { const a = (y + j) * w + x, b = (y + j + dy) * w + x + dx; for (let i = 0; i < s; i++) t += Math.abs(A[a + i] - B[b + i]); if (t > lim) return Infinity; }
+  return t / (s * s);
+}
+function search(A, B, x, y, s, cx, cy, r) {
+  let best = sad(A, B, x, y, s, cx, cy), bx = cx, by = cy;
+  for (let dy = cy - r; dy <= cy + r; dy++) for (let dx = cx - r; dx <= cx + r; dx++) { if (dx === cx && dy === cy) continue; const v = sad(A, B, x, y, s, dx, dy, best); if (v < best) { best = v; bx = dx; by = dy; } }
+  return [bx, by, best];
+}
+// largest displacement (in px of a) that blocks which clearly moved agree on between two grey frames. Block matching over a
+// 3-level pyramid: a wide search at 1/4 size, refined at 1/2 and full size. Blocks that did not change, are flat, or
+// changed in a way no shift explains (a fade, something appearing) are ignored. A match at the edge of the search
+// range means "faster than we can measure": Infinity (the caller caps the sub-frame count).
+function displacement(a, b) {
+  const a1 = half(a), b1 = half(b), a2 = half(a1), b2 = half(b1), BS = 8, R2 = 12;
+  const found = [];
+  for (let y = 0; y + BS <= a.h; y += BS) for (let x = 0; x + BS <= a.w; x += BS) {
+    const z = sad(a, b, x, y, BS, 0, 0); if (z < 2) continue;
+    // coarse: a 4 px window at 1/4 size (16 px here), centred on the block
+    const x2 = Math.max(0, Math.min(a2.w - 4, (x >> 2) - 1)), y2 = Math.max(0, Math.min(a2.h - 4, (y >> 2) - 1));
+    // a far match must clearly beat standing still, or flat areas (any shift fits) fake huge motion
+    let [cx, cy, cb] = search(a2, b2, x2, y2, 4, 0, 0, R2); const c0 = sad(a2, b2, x2, y2, 4, 0, 0);
+    if (cb > 0.6 * c0 || c0 - cb < 1) cx = cy = 0;
+    const x1 = Math.max(0, Math.min(a1.w - 8, (x >> 1) - 2)), y1 = Math.max(0, Math.min(a1.h - 8, (y >> 1) - 2));
+    const [fx, fy] = search(a1, b1, x1, y1, 8, 2 * cx, 2 * cy, 2);
+    let [dx, dy, s] = search(a, b, x, y, BS, 2 * fx, 2 * fy, 2);
+    // repeated shapes (letter stems, stripes) also match far away: a near match almost as good wins
+    if (Math.hypot(dx, dy) > 4) { const [lx, ly, ls] = search(a, b, x, y, BS, 0, 0, 3); if (ls <= 1.25 * s + 0.5) { dx = lx; dy = ly; s = ls; cx = cy = 0; } }
+    if (s > 0.5 * z) continue;
+    found.push(Math.abs(cx) >= R2 || Math.abs(cy) >= R2 ? Infinity : Math.hypot(dx, dy)); // edge of the search: too fast to measure
+  }
+  // the largest speed that at least two blocks agree on (within 30%): one stray match doesn't set the frame
+  found.sort((p, q) => q - p);
+  for (let i = 0; i + 1 < found.length; i++) if (found[i + 1] >= 0.7 * found[i]) return found[i];
+  return 0;
+}
+// a worker thread that sums sub-frames exactly (integer), then averages, dithers and encodes one PNG
+function blender() {
+  const src = `const { inflateSync, deflateSync, crc32 } = require('node:zlib'); const { parentPort } = require('node:worker_threads');
+${decodePNG} ${average} ${encodePNG}
+let sum = null, n = 0, w = 0, h = 0, bpp = 3;
+parentPort.on('message', m => {
+  if (m.op === 'add') { const img = decodePNG(Buffer.from(m.buf)); if (!sum) { sum = new Uint16Array(img.px.length); w = img.w; h = img.h; bpp = img.bpp; } const p = img.px; for (let q = 0; q < p.length; q++) sum[q] += p[q]; n++; }
+  else { const png = encodePNG(w, h, average(sum, n, m.seed), bpp); sum = null; n = 0; parentPort.postMessage(png); }
+});`;
+  const wk = new Worker(src, { eval: true }); let wait = null;
+  wk.on('message', m => { const f = wait; wait = null; f[0](Buffer.from(m.buffer, m.byteOffset, m.length)); });
+  wk.on('error', e => { if (wait) wait[1](e); else die('blender thread: ' + e.message); });
+  return {
+    add: buf => wk.postMessage({ op: 'add', buf }),
+    end: seed => new Promise((ok, bad) => { wait = [ok, bad]; wk.postMessage({ op: 'end', seed }); }),
+    close: () => wk.terminate(),
+  };
+}
+// sum / n, quantised once; values that fall between two levels get TPDF dither (two uniform randoms), seeded per
+// frame so a re-render is identical. Exact averages (still pixels) stay exact.
+function average(sum, n, seed) {
+  const out = new Uint8Array(sum.length); let r = (seed * 2654435761) >>> 0 || 1;
+  const rnd = () => { r ^= r << 13; r >>>= 0; r ^= r >>> 17; r ^= r << 5; r >>>= 0; return r / 4294967296; };
+  for (let i = 0; i < sum.length; i++) { const s = sum[i]; if (s % n === 0) { out[i] = s / n; continue; } const v = Math.round(s / n + rnd() - rnd()); out[i] = v < 0 ? 0 : v > 255 ? 255 : v; }
+  return out;
+}
+// minimal PNG encoder (8-bit RGB/RGBA, Sub filter, fast deflate)
+function encodePNG(w, h, px, bpp) {
+  const stride = w * bpp, raw = Buffer.alloc((stride + 1) * h);
+  for (let y = 0; y < h; y++) { const o = y * (stride + 1), s = y * stride; raw[o] = 1; for (let x = 0; x < stride; x++) raw[o + 1 + x] = (px[s + x] - (x >= bpp ? px[s + x - bpp] : 0)) & 255; }
+  const chunk = (type, data) => { const len = Buffer.alloc(4), crc = Buffer.alloc(4), td = Buffer.concat([Buffer.from(type, 'ascii'), data]); len.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, crc]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = bpp === 4 ? 6 : 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 1 })), chunk('IEND', Buffer.alloc(0))]);
+}
+
+// minimal PNG decoder (8-bit RGB/RGBA, as Chrome writes them) for --verify and motion blur
 function decodePNG(buf) {
   let i = 8, w = 0, hgt = 0, ct = 6; const idat = [];
   while (i < buf.length) {
@@ -262,7 +447,7 @@ function decodePNG(buf) {
       px[o + x] = v & 255;
     }
   }
-  return { w, h: hgt, px };
+  return { w, h: hgt, px, bpp };
 }
 
 function fmtSize(f) { return { '9x16': '1080x1920', '1x1': '1080x1080', '16x9': '1920x1080', '4x5': '1080x1350' }[f] || f; }

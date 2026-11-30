@@ -37,6 +37,20 @@ lift; `--end=` rings a final chord where the end card lands.
 
 Real samples instead of synthesised effects: `--pack` (see `assets.md`).
 
+## How pro launch films sound (measured on 7 of them)
+
+- Real samples beat synthesis: a realness model scored a real-recording mix 0.94 and a synthesised one 0.33. With a
+  media pack, use `--pack` by default; synthesise only the score, or when no pack exists.
+- Music under 89-100 % of the runtime; first sound within ~0.13 s; the end lands at body level (fade < 0.5 s).
+- **Not a hit on every cut.** Salient hits 1.2-1.7 per second; accents on the reveal, the logo, the key UI action
+  and section changes; everything else rides on the music.
+- **At least two real silences** (>= 10 dB drop for 0.15-1.5 s); the first sound after a silence is one of the most
+  important sounds of the film. The big reveal: riser -> 0.1-0.5 s silence -> impact with sub drop, once or twice.
+- **At least two J/L-cuts**: the next shot's sound starts before its picture (or the last one's rings over).
+- Layers: ambience/bed, foley (UI clicks 10-15 dB under the music, one sample per press, no repeated key), music.
+- Two sound families for launches: the problem (detuned, scattered) and the product (one key, tuned).
+- Sound may lead the picture by up to 1 frame and never lag by 2.
+
 ## Cues come from the picture
 
 Every contact makes a sound; draw-ons and drifts are silent. In scene.js, cues read from `T`, so moving a cut moves
@@ -52,9 +66,8 @@ clear of long sounds (whoosh, riser tails) unless they end on it, or they mask t
 
 ## Voice
 
-With a TTS key in `.env` (e.g. `ELEVENLABS_API_KEY`): generate the voice-over first, get word timestamps (from
-the TTS API or by transcribing the file), and build `T` from them: a word's start time is when the thing it names
-appears. Music sits about 18-22 dB under the voice; mix with `synth.mjs --track=voice.wav --track-vol=1` plus a
+Voice-over with ElevenLabs: `voice.md` (`scripts/voice.mjs`). Generate the voice first and build `T` from its word
+times: a word's start time is when the thing it names appears. Music sits about 18-22 dB under the voice; mix with `synth.mjs --track=voice.wav --track-vol=1` plus a
 quieter `--mood`, or with ffmpeg `amix` + `sidechaincompress`.
 
 ## Checks

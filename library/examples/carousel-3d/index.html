@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>motion-reel</title>
+<style>
+  html, body { margin: 0; background: #000; }
+  /* Local font files go in assets/ and get an @font-face here; the renderer waits for document.fonts.ready.
+     A webfont link works too, but a render must not depend on the network mid-run. */
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="video.js"></script>
+<script src="lib/motion.js"></script>
+<script src="lib/beat.js"></script>
+<script src="lib/layout.js"></script>
+<script src="lib/engine.js"></script>
+<script src="lib/vendor/three.js"></script>
+<script src="lib/gl.js"></script>
+<!-- beats.js (from scripts/beats.mjs) goes here when the film is cut to a supplied track -->
+<script src="scene.js"></script>
+</body>
+</html>

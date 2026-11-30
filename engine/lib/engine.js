@@ -6,6 +6,10 @@
 //   shot(t, 'label')           marks a shot start; the renderer's `--sheet auto` and the preview scrubber use them
 //   cue(t, 'hit', {vol, pitch, pan})  a sound on the picture's timeline; scripts/synth.mjs plays it
 //   window.preload = async L => {...}  optional: load images/fonts once before the first frame
+//   texts((t, L) => [...])     optional: the text on screen at t, for qc's read-time and safe-area checks. Return
+//                              [{text, x, y, w, h, kind}] in frame px (box of the text as drawn), kind 'title' |
+//                              'caption' | 'label'; only what is readable at t (skip it while it fades in from 0).
+//                              Pure function of t like the scene. `render.mjs --texts` samples it at 10 Hz.
 // L (from layout.js) also carries L.ctx (2D canvas, cleared each frame), L.canvas, L.dom (a div above the canvas for
 // DOM/SVG/CSS work). CSS and Web Animations are frozen and seeked to t too, so they stay deterministic.
 //
@@ -29,8 +33,16 @@
   const L = Layout(W, H); L.canvas = canvas; L.ctx = canvas.getContext('2d'); L.dom = dom; L.format = f || `${W}x${H}`;
   window.L = L;
 
-  const SHOTS = [], CUES = []; let paint = null;
+  const SHOTS = [], CUES = []; let paint = null, textsFn = null;
   window.scene = fn => { paint = fn; };
+  window.texts = fn => { textsFn = fn; };
+  // the readable text at t, normalised (no seek needed: like the scene, fn is a pure function of t)
+  window.__texts = t => {
+    if (!textsFn) return null;
+    const r = num => Math.round(+num || 0);
+    return (textsFn(t, L) || []).filter(x => x && x.text != null && String(x.text).trim())
+      .map(x => ({ text: String(x.text), kind: ['title', 'caption', 'label'].includes(x.kind) ? x.kind : 'label', x: r(x.x), y: r(x.y), w: r(x.w), h: r(x.h), ...(x.id != null ? { id: String(x.id) } : {}) }));
+  };
   window.shot = (t, label) => { SHOTS.push({ t, label }); SHOTS.sort((a, b) => a.t - b.t); };
   window.cue = (t, sound, o = {}) => { CUES.push({ t, sound, ...o }); };
 
@@ -41,7 +53,8 @@
     await paint(t, L);
   };
   window.__info = () => ({ name: V.name || 'reel', W, H, fps: V.fps || 60, duration: V.duration, loop: !!V.loop, audio: V.audio || '',
-    formats: V.formats || [], motionBlur: V.motionBlur || 1, shutter: V.shutter ?? 0.5, shots: SHOTS, cues: CUES.slice().sort((a, b) => a.t - b.t) });
+    formats: V.formats || [], motionBlur: V.motionBlur ?? 'auto', shutter: V.shutter ?? 0.5, shots: SHOTS, cues: CUES.slice().sort((a, b) => a.t - b.t),
+    texts: !!textsFn, safe: L.safe });
 
   addEventListener('load', async () => {
     try {

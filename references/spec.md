@@ -4,16 +4,34 @@ The most-saved motion prompts of the Opus 5.5 wave weren't one-liners. They were
 direction, a beat-by-beat state list, build rules and gotchas. A fake UI on screen is a film set where every element
 has a known state at every beat, so nothing is left to "vibe".
 
+## Treatment first (before the timed spec)
+
+The first structure that comes to mind is the cliché. Write **three candidate structures** (5-8 lines each: the
+opening image, the path, the signature shot, the ending), say which you pick and why, and show the user the three
+when they are reachable. Then:
+- **Not the example again:** compare with the nearest library example; at least 4 of 6 must differ: structure,
+  opening, signature shot, camera path, score shape, ending.
+- **One signature shot**: the frame people screenshot. Name it and its time.
+- **Reads:** for each beat, what the viewer must get (find, understand, register). One read at a time; fast actions,
+  slow meanings; lead the eye before each key read; the hold is sized by the read (letters / 15 + 1.5 s for text).
+
 ## SPEC.md (any film)
 
 ```markdown
 # Spec: <film>   <length> s, <fps> fps, <formats>, <BPM> BPM (beat = <s>, bar = <s>)
 
-| # | Start (beat) | Start (s) | Dur | On screen at the END of the beat | Move that gets there | Spring | Camera | Cue |
-|---|---|---|---|---|---|---|---|---|
-| 1 | 0 | 0.00 | 2.0 | product UI full-bleed, cursor top-left | UI already there at f0; cursor glides in | snappy | push 102->106% | - |
-| 2 | 4 | 2.00 | 1.5 | the "Export" button pressed, toast up | cursor clicks; button squashes 0.94 | snappy | locked | click, pop |
+| # | Start (beat) | Start (s) | Dur | Read (what the viewer gets) | On screen at the END of the beat | Move that gets there | Spring | Camera | Cue |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0 | 0.00 | 2.0 | the product is real | product UI full-bleed, cursor top-left | UI already there at f0; cursor glides in | snappy | push 102->106% | - |
+| 2 | 4 | 2.00 | 1.5 | one click exports | the "Export" button pressed, toast up | cursor clicks; button squashes 0.94 | snappy | locked | click, pop |
 ...
+
+## Transitions
+| Cut at | A state | Mechanism | B state | What carries over (colour, momentum, a measured element) |
+|---|---|---|---|---|
+| 2.00 | Export button | button floods to fill the frame, contracts into the toast | toast on dark | the accent colour and the button's corner radius |
+A crossfade needs a written reason (light, time passing). Every seam is a cut on a beat, a morph, a flood, an iris,
+a match cut or a whip; never a default fade.
 
 Hook (0-2 s): <beat 1-2 in one line>
 Lift: <beat N, where the music opens up; the hero shot>
