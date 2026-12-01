@@ -26,6 +26,9 @@
 //             the same --seed picks the same files. A cue may also name its own file: {t, sound, file: "/path.wav"}.
 //             Sounds with no category (or no pack on this machine) stay synthesised. Listen before you ship it.
 // --track-start=12.5  start the supplied track at this second; it fades out over the last second
+// --duck=4.0-5.2:-13,9-9.5:-60  turn the track down (dB) over film-time ranges, 80 ms ramps: a breath, a real silence
+// --duck-hits=2.5  under a supplied track, dip it this many dB for 150 ms under each hit/thud/drop/chime cue so the
+//             accent cuts through (default 2.5; 0 = off). Only the main hits: dipping under every cue makes the music pump
 // Output is loudness-normalised to -14 LUFS / -1.5 dBTP with ffmpeg (social platforms' target).
 import { writeFileSync, readFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -228,7 +231,11 @@ if (A.track) {
   if (r.status) { console.error(r.stderr.toString()); process.exit(1); }
   const f = new Float32Array(r.stdout.buffer, r.stdout.byteOffset, r.stdout.length / 4), v = +(A['track-vol'] || 0.8);
   const end = Math.round(dur * SR), tail = A.loop ? 0 : Math.min(SR, end);
-  for (let i = 0; i < N && 2 * i + 1 < f.length; i++) { const g = v * (tail ? Math.max(0, Math.min(1, (end - i) / tail)) : 1); L[i] += f[2 * i] * g; R[i] += f[2 * i + 1] * g; }
+  const ducks = A.duck ? String(A.duck).split(',').map(d => { const [r, db] = d.split(':'), [a, b] = r.split('-').map(Number); return { a, b, g: 10 ** (+db / 20) }; }) : [];
+  const hitDb = A['duck-hits'] != null ? +A['duck-hits'] : 2.5, MAIN = ['hit', 'thud', 'drop', 'chime'];
+  if (hitDb > 0) for (const c of cues) if (MAIN.includes(c.sound)) ducks.push({ a: c.t - 0.01, b: c.t + 0.15, g: 10 ** (-hitDb / 20), ramp: 0.02 });
+  const duckAt = s => { let g = 1; for (const d of ducks) { if (s < d.a - 0.1 || s > d.b + 0.1) continue; const r = d.ramp || 0.08, k = Math.min(1, Math.max(0, Math.min(s - d.a, d.b - s) / r + 0.5)); g *= 1 + (d.g - 1) * k; } return g; };
+  for (let i = 0; i < N && 2 * i + 1 < f.length; i++) { const g = v * (tail ? Math.max(0, Math.min(1, (end - i) / tail)) : 1) * (ducks.length ? duckAt(i / SR) : 1); L[i] += f[2 * i] * g; R[i] += f[2 * i + 1] * g; }
 }
 
 // ---- loop: fold the ringing tail past the end back onto the start, so the seam is inaudible ----

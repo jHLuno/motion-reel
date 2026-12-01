@@ -1,13 +1,28 @@
 # Brief
 
-## Which kind of film is this?
+## Which kind of film is this? (the router)
 
-| Request | Kind | What it needs |
-|---|---|---|
-| "make a showreel", "show what you can do" | **Engine test** | Nothing: it tests the setup, not an idea. Say so, make it fast, then offer a real brief. Everybody's one-liner reel rhymes with everybody else's |
-| a product, a URL, an app, a launch | **Brand film** | The product's real screenshots, logo, copy and colours (gather them yourself from the URL), music; follow `launch.md` and ask story-led or demo-led |
-| an interface, a feature, a flow | **UI film** | A state list: one shape morphing through the product's states (`spec.md`) |
-| a story, a song, a history, a character | **Long film** | The full director's brief below, gates between stages, often subagents per chapter |
+The request decides the film. Read it for the kind, then take that row's candidate styles (`styles.md`), music
+profile (`music.mjs pick` flags, `sound.md`) and lane. Several rows can apply (a launch with a founder speaking =
+talking head + brand film inserts).
+
+| Request sounds like | Kind | Candidate styles | Music (`pick`) | Lane / what it needs |
+|---|---|---|---|---|
+| a product, URL, app, "launch", "promo", "ad" | **Brand film** | dark-keynote, liquid-glass, colour-block poster, paper cut-out, product hero | `--energy=high --lift=<reveal>` | Real screenshots, logo, copy, colours from the URL; `launch.md`, ask story-led or demo-led |
+| an interface, a feature, a flow, "how it works in the app" | **UI film** | living-screencast, one-shape morph | `--energy=mid`, no drop needed | A state list (`spec.md`); the real UI rebuilt from its parts |
+| numbers, results, a report, growth, "statistics" | **Data story** | data story, editorial grid | `--energy=mid --lift=<key number>` | Real data in a JSON at the top of scene.js; one chart type |
+| a video of a person talking, "reel from my video", interview, podcast clip | **Talking head** | the talking-head skill's own looks | `--energy=low`, instrumental | Hand the edit to the `talking-head-reels` skill; it asks for graphic inserts (charts, processes, UI, explanations) through `graphic_insert.py`, and this skill draws them by `inserts.md` |
+| explain a concept, "explainer", a process, education | **Explainer** | ink, paper cut-out, motion notebook | `--energy=low/mid`, or voice + bed | Voice-over first (`voice.md`), picture timed to its words |
+| a song, lyrics, "music video", a beat | **Music film** | kinetic type poster, colour-block poster, HUD instrument, halftone | the user's track; `beats.mjs` | Cuts and words on the track's beats and word times |
+| a device, packaging, a physical object | **Product hero** | product hero [gl]/[blender] | `--energy=mid/high --tone=dark` | Real model or photos; Blender lane for photoreal |
+| a brand mood, event, culture, fashion | **Brand mood** | editorial grid, paper cut-out, halftone print, colour-block poster | by the brand: `--tone` | Real photos or footage beat drawn shapes |
+| a story, a history, a character | **Long film** | ink, paper cut-out, archival documentary | by act; may change per act | The full director's brief below, subagents per chapter |
+| "make a showreel", "show what you can do" | **Engine test** | anything not used in the last films | any | Say it tests the setup, make it fast, offer a real brief |
+
+**Never the same film twice.** Before choosing a style: `library.mjs list` and look at the last 3 example films.
+Pick a style, palette, type family and music track that differ from all of them unless the request asks for that
+look. When the request names no look, offer 2-3 candidate styles from the row (one line each, with a sample frame
+idea) and take the user's pick; if they want it now, take the one least like the recent films.
 
 ## Four decisions every brief makes
 

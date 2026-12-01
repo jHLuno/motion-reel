@@ -33,9 +33,16 @@ when they are reachable. Then:
 A crossfade needs a written reason (light, time passing). Every seam is a cut on a beat, a morph, a flood, an iris,
 a match cut or a whip; never a default fade.
 
+Genre: <the router's kind: launch | ad | brand | ui | data | explainer | music | product | mood | long | test>
+  -> VIDEO.genre in video.js (qc judges the end title by it)
 Hook (0-2 s): <beat 1-2 in one line>
+Hook word: <the word frame 0 shows, e.g. "LATE SET" | none: a picture hook (the thumbnail is judged by the jury)>
+  -> if a word: declare it in texts() as kind 'hook' from t = 0, at least 6 % of the frame height
 Lift: <beat N, where the music opens up; the hero shot>
-End card: <exact text>, holds <s>; <loop: last frame = first frame | no>
+End card: <exact text>, from <s> to the end = <hold> s. Reserve it now: launch/ad/brand >= 4 s; other films
+  >= 4 s, or >= 2.5 s when the film is 15 s or shorter; music films and loops may have none. <loop: yes | no>
+Small print: <source lines, footnotes, secondary UI: declared kind 'note'; everything else read is >= 2.5 % of
+  the frame height>
 
 ## Build rules
 - One scene function per row; times from T (on the grid), never typed twice

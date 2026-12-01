@@ -1,6 +1,6 @@
 ---
 name: motion-reel
-description: Use when the user wants a video made from code - motion design, a showreel, a product launch or promo video, an ad, a reel/short/TikTok (9:16), kinetic typography, a UI morph loop, an animated explainer, a lyric or music video - or asks to turn a brand, product URL, app or idea into an MP4. Also for "motion graphics", "promo video", "launch film", "animate my product", "промо-ролик", "рилс", "анимированное видео", "моушн". Not for editing existing footage, animating UI inside an app (use animate), or hand-drawn storybook films (use claude-animation if installed).
+description: Use when the user wants a video made from code - motion design, a showreel, a product launch or promo video, an ad, a reel/short/TikTok (9:16), kinetic typography, a UI morph loop, an animated explainer, a lyric or music video - or asks to turn a brand, product URL, app or idea into an MP4. Also for "motion graphics", "promo video", "launch film", "animate my product", "промо-ролик", "рилс", "анимированное видео", "моушн". A talking-head recording goes to talking-head-reels (this skill makes its graphic inserts). Not for animating UI inside an app (use animate).
 ---
 
 # motion-reel
@@ -52,7 +52,8 @@ One film per folder; one session per brand: the second film for the same brand r
 
 ## Gate rules
 
-**1. Brief.** Ask before you build: a film is long and costly to redo. Ask only what changes the film (who it is
+**1. Brief.** Route the request first (`brief.md`, "the router"): the kind of film picks the candidate styles,
+the music profile and the lane, and the last films in the library rule out repeating a look. Ask before you build: a film is long and costly to redo. Ask only what changes the film (who it is
 for, where it plays, length, format, the product or subject, music or voice, a reference) in one message, then
 write `BRIEF.md`: the film in one line (logline + the turn or joke), so every later choice can be checked against
 it. If the user wants it now and can't answer, write your best guess into the brief, say what you assumed, and go.
@@ -80,7 +81,8 @@ A bare "make a showreel" is a test of the engine, not a film: say so and offer t
    app): design its UI first as a still from the audience and platform, and list the choice in `BRIEF.md` under
    "Assumed".
 
-**3. Spec.** Write the state list, not the vibe: every beat has a start time on the grid, a duration, what is on
+**3. Spec.** Set `VIDEO.genre` (the router's kind), the hook word (or "none: a picture hook"), the end card's
+reserved time and what is small print (template in `spec.md`; qc enforces only what the spec declares). Write the state list, not the vibe: every beat has a start time on the grid, a duration, what is on
 screen at its end (a state you could point at), the move that gets there, and its sound cue. A hook lands in the
 first 2 s; something new happens every 1.5-3 s in a short reel (3-5 s in a long film). For UI films use the
 one-shape morph spec in `references/spec.md`.
@@ -91,8 +93,10 @@ cut and its sound move together. Stills pass: place every shot's end state (spri
 only composition on `--sheet=auto`, in every format, until it holds up as a set of posters. Motion pass: then judge
 only movement, with `--strip` around every fast move, contact, morph and cut.
 
-**6. Sound.** A silent reel loses. Supplied track: measure it with `beats.mjs` and cut on its beats. No track:
-synthesise one on the same grid with `synth.mjs`, with cues exported from the picture (`render.mjs --cues`).
+**6. Sound.** A silent reel loses. Real music by default: the user's track, else `music.mjs pick` from the pack
+(tempo, energy, tone and where the drop lands), else `music.mjs get <link or search>`; a different track every film.
+Measure the window with `beats.mjs` and cut on its beats; cue samples from the picture (`render.mjs --cues`) go
+over it with `synth.mjs --sfx-only --track --pack`. Synthesise the score only when nothing fits (`sound.md`).
 
 **7. Look at your own frames, next to the bar.** A render that exits 0 proves nothing. Every round: `--verify`,
 render, `qc.mjs`, then `library.mjs side <your master sheet> <bar id>` and read that image. Score your film with the
@@ -118,6 +122,11 @@ If every score reached 8+, add the film to the library: `library/examples/<id>/`
 the other examples: genre, tags, format, numbers, `scores`, `made_against`), `scene.js`, `video.js`, `index.html`,
 `style_guide.md`, `SPEC.md`, `BRIEF.md` and the master sheet as `sheet.jpg`; then `library.mjs index`. Write its
 card's "Showpieces" table so the next film can find and borrow them.
+
+## Inserts for a talking-head reel
+
+When `talking-head-reels` hands over `graphics/<id>/insert.json`, follow `references/inserts.md`: the reel sets
+size, fps, colours, fonts and word timing; the graphic renders silent, untextured, and timed to the spoken words.
 
 ## Media pack
 
@@ -166,6 +175,7 @@ backgrounds, music and fonts: read `references/assets.md` at gate 2 and use them
 | Check determinism | `--verify` |
 | Export sound cues | `--cues` -> `cues.json` |
 | Render | `--video` (one format) or `--video --formats`; `--range=3:6` for a part; `--fps=30 --blur=1` for drafts. The final render uses `VIDEO.motionBlur` (default 4 sub-frames per frame; 8 for very fast type). Writes `out/<VIDEO.name>-<format>.mp4` and prints the path. Cached frames are reused only while the sources are unchanged |
+| Choose music | `node "$SKILL/scripts/music.mjs" pick --dur=<s> --bpm=110-130 --energy=high --lift=<hero s>`; any other track: `music.mjs get <link or search words>` |
 | Measure a supplied track | `node "$SKILL/scripts/beats.mjs" song.mp3` -> `beats.js` (add it to index.html, use `B.measured(BEATS)`) |
 | Make the score + SFX | `node "$SKILL/scripts/synth.mjs" --dur=<film s> --bpm=<VIDEO.bpm> --mood=drive --cues=cues.json --sections=... --end=<end card s>` |
 | SFX over a supplied track | `node "$SKILL/scripts/synth.mjs" --sfx-only --track=song.mp3 --cues=cues.json` |

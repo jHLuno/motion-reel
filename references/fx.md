@@ -83,7 +83,7 @@ glassBackdrop(c, L, t);                                  // type, grid, a disc: 
 FX.liquidGlass(c, { x, y, w: L.W * 0.4, h: L.H * 0.3, r: L.H * 0.15 });
 ```
 
-### aurora(c, t, {mode='curtain', colors, base, period=30, amp=1, gain=1, res=6, leak=0, grain=0.04, ...})
+### aurora(c, t, {mode='curtain', colors, base, period=30, amp=1, gain=1, res=6, leak=0, grain=0.04 (0.012 dither when VIDEO.grain is set), ...})
 Per-pixel fields of t at 1/`res` size, upscaled, then light leaks and grain. Three modes:
 - `curtain` (default): folded curtains with a lit lower hem, vertical rays rising and fading, colour shifting with
   height (`colors[0]` at the hem, later colours above). Night-sky lift at the top. The real thing, not blobs.
@@ -94,7 +94,7 @@ Per-pixel fields of t at 1/`res` size, upscaled, then light leaks and grain. Thr
 `leak` 0..1 adds two warm leaks drifting in from the frame edges (`FX.lightLeak(c, t, {amount, color})` alone).
 - Use: an opener or end card behind type; curtain with type above the hem, breath with type in the form.
 - Not: as the whole film's look. Keep type contrast: `gain` 0.6-0.9 under small type.
-- Numbers: `period` 20-40 s (slow), `amp` 0.6-1.2, `res` 6 (4 for a hero close-up), grain 0.03-0.05. Cost ~25 ms
+- Numbers: `period` 20-40 s (slow), `amp` 0.6-1.2, `res` 6 (4 for a hero close-up); film grain comes from VIDEO.grain. Cost ~25 ms
   a frame at 1080p. Pass `t + offset` to pick a good-looking phase.
 
 ### lightLayer(c, draw, {bloom=[4,16], strength=[0.9,0.75], radius=[3,4], core=1})
@@ -153,12 +153,12 @@ A random stream reseeded `hz` times a second, one per element key, so moving one
 ### freeze(t, at, dur, {shift}), freezeFrame(c, t, {at, dur, fps, ...}), freezeLook(c, amount, {sat, spot})
 `freeze` returns the time to paint with: held at `at` during the freeze; `shift: true` resumes where it stopped.
 `freezeFrame` is the whole treatment, drawn over the held picture. Everything is hard, nothing fades:
-- in, on the frame: a one-frame flash, colour drains to `sat` (0.45) with a contrast lift, brightness stays (a dimmed
+- in, on the frame: a 3-frame decaying flash, colour drains to `sat` (0.45) with a contrast lift, brightness stays (a dimmed
   freeze reads as a render error); a thin viewfinder frame draws in from the corners in 0.12 s; HUD chips: SMPTE
   timecode of the held frame (left) and a running `HOLD 0.42` counter with one steady accent dot (right).
 - hold: the held frame creeps in 1.5 % (`creep`): time stopped, camera not.
 - out at `at + dur`: HUD gone, colour back, the picture kicks in by `punch` (3 %) and settles in 0.18 s, plus a
-  second one-frame flash.
+  second 3-frame flash.
 ```js
 const fz = FX.freeze(t, T.turn, 0.7, { shift: true });
 paintShot(c, L, fz.t);                                        // the scene at the held time

@@ -105,20 +105,25 @@
   // draw(g) paints the blobs (any opaque fill). They are blurred, alpha-thresholded (necks between blobs become one
   // surface), optionally recoloured, then the sharp source is drawn on top so the blobs keep crisp edges.
   let gooReady = false;
-  function gooFilter() {
+  function gooFilter() {   // kept for scenes that use the SVG filter directly
     if (gooReady) return; gooReady = true;
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('width', 0); s.setAttribute('height', 0); s.style.position = 'absolute';
     s.innerHTML = '<filter id="fx-goo" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7"/></filter>';
     document.body.appendChild(s);
   }
-  function goo(c, draw, { blur = 16, color = null, sharp = true, key = 'goo' } = {}) {
-    gooFilter();
-    const [W, H] = size(c), a = scratch(key + ':a', W, H), b = scratch(key + ':b', W, H);
-    a.filter = `blur(${blur}px)`; draw(a); a.filter = 'none';
-    b.filter = 'url(#fx-goo)'; b.drawImage(a.canvas, 0, 0); b.filter = 'none';
-    if (color) { b.globalCompositeOperation = 'source-in'; b.fillStyle = color; b.fillRect(0, 0, W, H); }
-    c.drawImage(b.canvas, 0, 0);
+  // The threshold runs on the pixels of a half-size buffer (an SVG filter url() on a 2D canvas is not reliable in
+  // headless Chrome): ~3 ms at 1080p, then drawn back up with smoothing, which anti-aliases the edge.
+  function goo(c, draw, { blur = 16, color = null, sharp = true, key = 'goo', cut = 0.45, k = 1 / 6 } = {}) {
+    const [W, H] = size(c), hw = Math.ceil(W / 2), hh = Math.ceil(H / 2), a = scratch(key + ':a', hw, hh, true);
+    const tr = c.getTransform();   // keep the caller's transform (a scaled preview still lines up)
+    a.setTransform(tr.a / 2, tr.b / 2, tr.c / 2, tr.d / 2, tr.e / 2, tr.f / 2);
+    a.filter = `blur(${Math.max(0.5, blur * Math.hypot(tr.a, tr.b) / 2)}px)`; draw(a); a.filter = 'none';
+    const im = a.getImageData(0, 0, hw, hh), d = im.data, lo = (cut - k / 2) * 255, span = k * 255;
+    for (let i = 3; i < d.length; i += 4) { const v = (d[i] - lo) / span; d[i] = v <= 0 ? 0 : v >= 1 ? 255 : v * 255; }
+    a.putImageData(im, 0, 0);
+    if (color) { a.save(); a.setTransform(1, 0, 0, 1, 0, 0); a.globalCompositeOperation = 'source-in'; a.fillStyle = color; a.fillRect(0, 0, hw, hh); a.restore(); }
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = 'high'; c.drawImage(a.canvas, 0, 0, hw, hh, 0, 0, W, H); c.restore();
     if (sharp) { c.save(); draw(c); c.restore(); }
   }
 
@@ -215,7 +220,7 @@
   function aurora(c, t, o = {}) {
     if ((o.mode || 'curtain') === 'fields') return auroraFields(c, t, o);
     const { colors = ['#36e0a0', '#2f7bff', '#b03aff'], base = '#05060a', period = 30, amp = 1, gain = 1, res = 6, seed = 'aurora', breath = 6.5,
-      cx = 0.5, cy = 0.52, radius = 0.3, leak = 0, leakColor = '#ffb070', grain = 0.04, x = 0, y = 0, mode = 'curtain' } = o;
+      cx = 0.5, cy = 0.52, radius = 0.3, leak = 0, leakColor = '#ffb070', grain = (window.VIDEO && VIDEO.grain > 0) ? 0.012 : 0.04, x = 0, y = 0, mode = 'curtain' } = o;
     const [W, H] = size(c), w = o.w ?? W, h = o.h ?? H;
     const gw = Math.ceil(w / res), gh = Math.ceil(h / res), ar = gw / gh, g = scratch('aurora:px', gw, gh, true);
     const im = g.createImageData(gw, gh), d = im.data, S = Math.floor(hash(seed) * 1e6), tau = (t / period) * 6;
@@ -260,9 +265,11 @@
       }
     }
     g.putImageData(im, 0, 0);
-    const mid = scratch('aurora:mid', w / 2, h / 2); mid.imageSmoothingQuality = 'high'; mid.filter = `blur(${Math.max(1, res * 0.35)}px)`;
+    const mid = scratch('aurora:mid', w / 2, h / 2, true); mid.imageSmoothingQuality = 'high'; mid.filter = `blur(${Math.max(1, res * 0.35)}px)`;
     mid.drawImage(g.canvas, 0, 0, gw, gh, 0, 0, mid.canvas.width, mid.canvas.height);
-    c.save(); c.imageSmoothingQuality = 'high'; c.drawImage(mid.canvas, 0, 0, mid.canvas.width, mid.canvas.height, x, y, w, h); c.restore();
+    // the blur leaves the buffer's edges partly transparent: lay the base colour under it, or whatever was on the
+    // canvas (or a layer below it) shows through at the frame's border
+    c.save(); c.fillStyle = base; c.fillRect(x, y, w, h); c.imageSmoothingQuality = 'high'; c.drawImage(mid.canvas, 0, 0, mid.canvas.width, mid.canvas.height, x, y, w, h); c.restore();
     if (leak > 0) lightLeak(c, t, { amount: leak, color: leakColor, seed, x, y, w, h });
     if (grain > 0) FX.grain(c, t, grain, { x, y, w, h });
   }
@@ -296,7 +303,8 @@
     c.save(); c.imageSmoothingQuality = 'high'; c.drawImage(g.canvas, 0, 0, gw, gh, x, y, w, h); c.restore();
     if (grain > 0) FX.grain(c, t, grain, { x, y, w, h });
   }
-  // film grain / dither: a cached 256 px noise tile at a new offset every frame
+  // film grain / dither: a cached 256 px noise tile at a new offset every frame. For film grain prefer VIDEO.grain
+  // (added at encode: smaller files, faster blur averaging); use this for local texture or a dither under gradients.
   function grain(c, t, amount = 0.04, { x = 0, y = 0, w = null, h = null, fps = 60, mode = 'overlay' } = {}) {
     const [W, H] = size(c); w = w ?? W; h = h ?? H;
     const tile = memo('grain:tile', () => {
@@ -451,7 +459,7 @@
   }
   function cursor(c, t, o) {
     const st = cursorState(t, o), s = (o.size || 1) * (1 - 0.06 * st.press);
-    for (const q of o.clicks || []) { // click ring
+    for (const q of o.ring === false ? [] : o.clicks || []) { // click ring (ring: false = none; the arrow still squashes)
       const dt = t - q; if (dt < 0 || dt > 0.45) continue; const p = ease.out(dt / 0.45);
       c.save(); c.strokeStyle = o.ring || 'rgba(255,255,255,0.7)'; c.globalAlpha = 1 - p; c.lineWidth = 2 * (o.size || 1);
       c.beginPath(); c.arc(st.x, st.y, (6 + 26 * p) * (o.size || 1), 0, TAU); c.stroke(); c.restore();
@@ -487,9 +495,9 @@
   function drawTabular(c, str, x, y, { cell = null, align = 'left', locked = null } = {}) {
     const w = cell ?? c.measureText('0').width, chars = [...str], ws = chars.map(ch => /[0-9]/.test(ch) ? w : c.measureText(ch).width);
     const total = ws.reduce((a, b) => a + b, 0); let px = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
-    const ta = c.textAlign; c.textAlign = 'center';
-    chars.forEach((ch, i) => { if (locked) c.globalAlpha = locked(i); c.fillText(ch, px + ws[i] / 2, y); px += ws[i]; });
-    c.textAlign = ta; c.globalAlpha = 1; return total;
+    const ta = c.textAlign, a0 = c.globalAlpha; c.textAlign = 'center';
+    chars.forEach((ch, i) => { if (locked) c.globalAlpha = a0 * locked(i); c.fillText(ch, px + ws[i] / 2, y); px += ws[i]; });
+    c.textAlign = ta; c.globalAlpha = a0; return total;
   }
 
   // ---------- 14. lightReveal ----------
@@ -632,11 +640,11 @@
     }
   }
   // The whole freeze, drawn over the held picture (paint the scene at FX.freeze(...).t first). Inside [at, at+dur]:
-  //   in    hard, on the frame: a one-frame flash, colour drains at once, a thin viewfinder frame draws in from the
+  //   in    hard, on the frame: a 3-frame decaying flash, colour drains at once, a thin viewfinder frame draws in from the
   //         corners (0.12 s), SMPTE timecode of the held frame top-left, a hold counter top-right that keeps running
   //   hold  the held frame creeps in by `creep` (1.5 %): time is stopped, the camera is not
   //   out   hard at at+dur: frame and type vanish, colour snaps back, the picture kicks in by `punch` and settles in
-  //         0.18 s, with a second one-frame flash. No fades anywhere: a freeze that fades reads as a stall.
+  //         0.18 s, with a second 3-frame flash. No fades anywhere: a freeze that fades reads as a stall.
   // Cut music and effects to digital silence for the hold, and put a hit on the release.
   function freezeFrame(c, t, { at, dur, fps = 60, spot = null, sat = 0.45, creep = 0.015, punch = 0.03, flash = 0.22, frame = true, timecode = true,
     label = 'HOLD', ink = 'rgba(255,255,255,0.92)', accent = '#ff3b30', font = '500 {}px "SF Mono", Menlo, monospace' }) {
@@ -646,7 +654,8 @@
     const zoom = on ? 1 + creep * ease.out(clamp(lt / dur)) : 1 + punch * (1 - ease.out(clamp(out / 0.18)));
     if (zoom !== 1) { const g = scratch('freeze:z', W, H); g.drawImage(c.canvas, 0, 0); c.save(); c.globalCompositeOperation = 'copy'; c.translate(W / 2, H / 2); c.scale(zoom, zoom); c.drawImage(g.canvas, -W / 2, -H / 2); c.restore(); }
     if (on) freezeLook(c, 1, { spot, sat });
-    const fl = on ? (lt < 1 / fps ? flash : 0) : (out < 1 / fps ? flash * 0.8 : 0);
+    const fk = x => (x < 3 / fps ? [1, 0.55, 0.25][Math.floor(x * fps)] : 0);   // a 3-frame flash: reads as a cut, not a glitch
+    const fl = on ? flash * fk(lt) : flash * 0.8 * fk(out);
     if (fl > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(255,255,255,${fl})`; c.fillRect(0, 0, W, H); c.restore(); }
     if (!on) return { on: false, release: true };
     const m = s0 * 0.045, lw = Math.max(1, s0 / 720), x0 = m, y0 = m, x1 = W - m, y1 = H - m;

@@ -14,8 +14,10 @@ listen.
 files. A specific file: `cue(T.x, 'hit', { file: '/abs/path.wav' })`. Meme sounds only when the brief is a meme reel.
 
 **Music.** `synth.mjs --sfx-only --track=<file> --track-start=<s> --dur=<film s> --cues=cues.json --pack`; cut on
-its beats with `beats.mjs <file> --start=<s> --dur=<film s>`. Most of the pack's music is commercial: tests and
-private drafts only. Say so in the report; a published or client film gets synthesised or licensed music.
+its beats with `beats.mjs <file> --start=<s> --dur=<film s>`. Choose with `music.mjs pick` (tempo, energy, tone,
+where the drop is); add any track with `music.mjs get <link or search words>` (see `sound.md`). The user's films
+are non-commercial, so pack and downloaded music is fine for them; name the track in the README, and swap it
+before any commercial use.
 
 **Transitions** (light on black, applied after the render): `transitions.mjs list`, then
 `transitions.mjs apply out/film.mp4 --at=<cut times from T> --use=film-1,glitch-1`. Their peak is near white and

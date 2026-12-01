@@ -8,7 +8,9 @@
 //   window.preload = async L => {...}  optional: load images/fonts once before the first frame
 //   texts((t, L) => [...])     optional: the text on screen at t, for qc's read-time and safe-area checks. Return
 //                              [{text, x, y, w, h, kind}] in frame px (box of the text as drawn), kind 'title' |
-//                              'caption' | 'label'; only what is readable at t (skip it while it fades in from 0).
+//                              'caption' | 'label' | 'hook' (the word frame 0 must show; declare it only if SPEC names
+//                              one) | 'note' (source line, footnote, secondary UI: exempt from the size check);
+//                              only what is readable at t (skip it while it fades in from 0).
 //                              Pure function of t like the scene. `render.mjs --texts` samples it at 10 Hz.
 // L (from layout.js) also carries L.ctx (2D canvas, cleared each frame), L.canvas, L.dom (a div above the canvas for
 // DOM/SVG/CSS work). CSS and Web Animations are frozen and seeked to t too, so they stay deterministic.
@@ -41,7 +43,7 @@
     if (!textsFn) return null;
     const r = num => Math.round(+num || 0);
     return (textsFn(t, L) || []).filter(x => x && x.text != null && String(x.text).trim())
-      .map(x => ({ text: String(x.text), kind: ['title', 'caption', 'label'].includes(x.kind) ? x.kind : 'label', x: r(x.x), y: r(x.y), w: r(x.w), h: r(x.h), ...(x.id != null ? { id: String(x.id) } : {}) }));
+      .map(x => ({ text: String(x.text), kind: ['title', 'caption', 'label', 'hook', 'note'].includes(x.kind) ? x.kind : 'label', x: r(x.x), y: r(x.y), w: r(x.w), h: r(x.h), ...(x.id != null ? { id: String(x.id) } : {}) }));
   };
   window.shot = (t, label) => { SHOTS.push({ t, label }); SHOTS.sort((a, b) => a.t - b.t); };
   window.cue = (t, sound, o = {}) => { CUES.push({ t, sound, ...o }); };
@@ -52,8 +54,8 @@
     const c = L.ctx; if (c.reset) c.reset(); else { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.filter = 'none'; c.shadowBlur = 0; c.shadowColor = 'transparent'; c.clearRect(0, 0, W, H); }
     await paint(t, L);
   };
-  window.__info = () => ({ name: V.name || 'reel', W, H, fps: V.fps || 60, duration: V.duration, loop: !!V.loop, audio: V.audio || '',
-    formats: V.formats || [], motionBlur: V.motionBlur ?? 'auto', shutter: V.shutter ?? 0.5, shots: SHOTS, cues: CUES.slice().sort((a, b) => a.t - b.t),
+  window.__info = () => ({ name: V.name || 'reel', W, H, fps: V.fps || 60, duration: V.duration, loop: !!V.loop, genre: V.genre || '', audio: V.audio || '',
+    formats: V.formats || [], motionBlur: V.motionBlur ?? 'auto', shutter: V.shutter ?? 0.5, grain: V.grain ?? 0, shots: SHOTS, cues: CUES.slice().sort((a, b) => a.t - b.t),
     texts: !!textsFn, safe: L.safe });
 
   addEventListener('load', async () => {

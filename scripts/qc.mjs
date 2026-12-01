@@ -5,8 +5,11 @@
 // Format:   duration vs --expect; video present; even size; yuv420p; frame 0 not one flat colour; --loop seam
 // Picture:  photosensitive flashes; hook in the first 0.6 s; dead stretches (--holds skips intended ones);
 //           single-frame pops and one-frame jumps (--pop-ratio=3 --pop-min=1 --pops-ok=6.5,7.1)
+//           --step=2: animation on twos (3: threes); pops, jumps, cuts and shots are judged one pose at a time
 // Text:     read time and safe area from texts.json (render.mjs writes <mp4>.texts.json; or --texts=path)
-//           (--title-min=4 --caption-min=1.8 --letters-per-s=15 --read-pad=1.5)
+//           (--title-min=4 --caption-min=1.8 --letters-per-s=15 --read-pad=1.5); text size (--text-min=0.025 of
+//           the height; kind 'note' exempt); hook word at frame 0 when declared (--hook-min=0.06); end title by
+//           --genre (or VIDEO.genre): launch/ad/brand FAIL under 4 s, others WARN (2.5 s if <= 15 s), music/loop none
 // Pacing:   hard cuts -> shot lengths (--min-shot=0.3), look-alike adjacent shots, two stills in a row,
 //           frozen last frame (--frozen-max=0.5), an ending that speeds up instead of settling
 // Colour:   share of saturated pixels (S >= 0.25 and V >= 0.15) per shot and overall; --genre=launch warns above
@@ -33,7 +36,7 @@ let cutTimes = [];
 const probe = JSON.parse(sh('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file]).stdout);
 const v = probe.streams.find(s => s.codec_type === 'video'), au = probe.streams.find(s => s.codec_type === 'audio');
 if (!v) { console.log('FAIL no video stream'); process.exit(1); }
-const [fn, fd] = v.r_frame_rate.split('/').map(Number), fps = fn / fd, dur = +probe.format.duration;
+const [fn, fd] = v.r_frame_rate.split('/').map(Number), fps = fn / fd, fpsAll = fps, dur = +probe.format.duration;
 notes.push(`${v.width}x${v.height} ${fps.toFixed(2)} fps ${dur.toFixed(3)} s ${v.codec_name} ${v.pix_fmt}${au ? `, audio ${au.codec_name} ${au.sample_rate} Hz` : ', no audio'}`);
 if (v.pix_fmt !== 'yuv420p') fails.push(`pixel format ${v.pix_fmt}: re-encode with -pix_fmt yuv420p or it won't play on phones/Safari`);
 if (v.width % 2 || v.height % 2) fails.push('odd frame size: H.264 needs even width and height');
@@ -78,7 +81,9 @@ else {
 // ---- pops, cuts, pacing: grey frames 128 px wide ----
 function picture2(d64) {
   const gw = 128, gh = Math.max(2, Math.round(gw * v.height / v.width / 2) * 2), sz = gw * gh;
-  const g = sh('ffmpeg', ['-v', 'error', '-i', file, '-vf', `scale=${gw}:${gh}:flags=area,format=gray`, '-f', 'rawvideo', '-'], true).stdout;
+  // on twos/threes every pose change is a one-frame change by design: sample one frame per pose
+  const step = Math.max(1, Math.round(num('step', 1))), fps = fpsAll / step;
+  const g = sh('ffmpeg', ['-v', 'error', '-i', file, '-vf', `${step > 1 ? `fps=${fps},` : ''}scale=${gw}:${gh}:flags=area,format=gray`, '-f', 'rawvideo', '-'], true).stdout;
   const m = Math.floor(g.length / sz), G = i => g.subarray(i * sz, (i + 1) * sz);
   if (m < 4) return;
   // D[i]: mean abs diff of frame i -> i+1; C[i]: share of 16 px cells (of 128) whose mean changed by > 3 levels
@@ -150,12 +155,17 @@ function picture2(d64) {
   else {
     const tx = JSON.parse(readFileSync(tf, 'utf8')), sx = v.width / tx.W, sy = v.height / tx.H, sf = tx.safe;
     const lps = num('letters-per-s', 15), pad = num('read-pad', 1.5), tmin = num('title-min', 4), cmin = num('caption-min', 1.8);
-    const short = [], titles = [], out = [], off = [];
+    const short = [], titles = [], out = [], off = [], small = [], smallLab = [];
+    const genre = String(A.genre || tx.genre || ''), loop = !!(A.loop || tx.loop), hard = ['launch', 'ad', 'brand'].includes(genre);
+    // minimum size: box height >= --text-min (share of frame height) for what must be read; 'note' is exempt
+    const tminH = num('text-min', 0.025) * tx.H;
     for (const it of tx.items) {
       const shown = it.end - it.start, letters = it.text.replace(/\s/g, '').length, q = JSON.stringify(it.text.length > 40 ? it.text.slice(0, 38) + '..' : it.text);
       if (it.kind === 'caption') { const need = Math.max(cmin, letters / lps + pad); if (shown + 1e-6 < need) short.push(`${q} at ${ts(it.start)}: ${shown.toFixed(1)} s, needs ${need.toFixed(1)} s`); }
       if (it.kind === 'title' && shown + 1e-6 < tmin && it.end < tx.duration - 0.05) titles.push(`${q} at ${ts(it.start)}: ${shown.toFixed(1)} s`);
-      else if (it.kind === 'title' && shown + 1e-6 < tmin) titles.push(`${q} (end title) at ${ts(it.start)}: ${shown.toFixed(1)} s`);
+      const hMax = Math.max(0, ...it.boxes.map(b => b[4]));
+      if (['title', 'caption', 'hook'].includes(it.kind) && hMax < tminH) small.push(`${q} ${Math.round(hMax)} px`);
+      else if (it.kind === 'label' && hMax < tminH) smallLab.push(`${q} ${Math.round(hMax)} px`);
       let worst = 0, wt = 0, gone = false;
       for (const [t, x, y, w, h] of it.boxes) {
         const o = Math.max(sf.l - x, sf.t - y, x + w - sf.r, y + h - sf.b); if (o > worst) { worst = o; wt = t; }
@@ -163,7 +173,24 @@ function picture2(d64) {
       }
       if (gone) off.push(`${q} at ${ts(wt)}`); else if (worst > 2) out.push(`${q} at ${ts(wt)} (${Math.round(worst)} px outside)`);
     }
-    notes.push(`texts: ${tx.items.length} from ${tf}`);
+    notes.push(`texts: ${tx.items.length} from ${tf}${genre ? `, genre ${genre}` : ''}`);
+    // the end title, judged by the kind of film: launch/ad/brand need a CTA that lands; music films and loops need none
+    if (!loop && genre !== 'music') {
+      const ends = tx.items.filter(it => it.kind === 'title' && it.end >= tx.duration - 0.05), need = hard ? tmin : tx.duration <= 15 ? 2.5 : tmin;
+      const last = ends.reduce((m, it) => !m || it.start > m.start ? it : m, null), endT = last ? last.end - last.start : 0; // the card that arrives last
+      if (!ends.length && hard) fails.push(`no end title: a ${genre} film ends on its name or CTA (kind 'title', on screen to the last frame, >= ${tmin} s); reserve the time in SPEC`);
+      else if (ends.length && endT + 1e-6 < need) (hard ? fails : warns).push(`end title held ${endT.toFixed(1)} s, needs ${need} s${hard ? ` (${genre} film)` : ''}: reserve the last ${need} s for it in SPEC`);
+    }
+    // the hook word: checked only when the scene declares one (SPEC "Hook word")
+    const hooks = tx.items.filter(it => it.kind === 'hook');
+    if (!hooks.length) notes.push('no hook word declared: the thumbnail (frame 0) is judged by eye and by the jury');
+    for (const it of hooks) {
+      const b0 = it.boxes.find(b => b[0] <= 0.001), hMin = num('hook-min', 0.06) * tx.H;
+      if (!b0) fails.push(`hook word ${JSON.stringify(it.text)} is not on screen at frame 0 (first at ${ts(it.start)}): the thumbnail must show it`);
+      else if (b0[4] < hMin) fails.push(`hook word ${JSON.stringify(it.text)} is ${Math.round(b0[4])} px tall at frame 0, needs >= ${Math.round(hMin)} px (${num('hook-min', 0.06) * 100}% of the height) to read as a thumbnail`);
+    }
+    if (small.length) fails.push(`text too small to read on a phone (< ${Math.round(tminH)} px, ${(tminH / tx.H * 100).toFixed(1)}% of the height): ${small.join('; ')}. Set it bigger or push the camera in; a source line or footnote is kind 'note'`);
+    if (smallLab.length) warns.push(`labels under ${Math.round(tminH)} px: ${smallLab.slice(0, 6).join('; ')}${smallLab.length > 6 ? ' ...' : ''}. If they must be read, enlarge them; if secondary (axis ticks, UI chrome), declare kind 'note'`);
     if (short.length) fails.push(`caption on screen shorter than its read time (letters/${lps} + ${pad} s, at least ${cmin} s): ${short.join('; ')}. Hold it longer or cut words`);
     if (titles.length) warns.push(`title held under ${tmin} s: ${titles.join('; ')}. A title (and the CTA) needs ${tmin} s to land; if it is a flash word in kinetic type, declare it kind 'label'`);
     if (off.length) fails.push(`text cut off by the frame edge: ${off.join('; ')}`);

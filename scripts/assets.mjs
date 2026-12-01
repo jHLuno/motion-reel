@@ -5,13 +5,13 @@
 //   node assets.mjs where                                      the pack folder in use
 //   node assets.mjs list [kind]                                kinds, or the categories of one kind, with counts
 //   node assets.mjs find sfx whoosh --max=1.5 --n=8            matches by category / file name; --max/--min seconds
-//   node assets.mjs find music lofi --min=30                   music is mostly commercial: tests only (see below)
+//   node assets.mjs find music lofi --min=30                   (music: prefer music.mjs pick, which knows tempo and drops)
 //   node assets.mjs find fonts bold condensed --cyrillic       only fonts with Cyrillic glyphs
 //   node assets.mjs index                                      rebuild <pack>/catalog.json after adding files
 // Pack folder: $MOTION_ASSETS, else the path written in ~/.config/motion-assets/root.
 // Kinds = its subfolders: sfx, transitions, backgrounds, music, fonts.
-// Rights: the pack has no licence files. Most of its music is commercial: use it for tests and private drafts, never
-// in a published or client video unless the user confirms they hold the rights.
+// Rights: the pack has no licence files. The user's films are non-commercial, so its music and fonts are used freely
+// there; name what was used in the film's README and swap it before any commercial use.
 import { readdirSync, readFileSync, writeFileSync, existsSync, statSync, openSync, readSync, closeSync } from 'node:fs';
 import { join, relative, extname, basename, dirname } from 'node:path';
 import { homedir, cpus } from 'node:os';

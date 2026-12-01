@@ -31,6 +31,9 @@
 //   A full render deletes its frame folder afterwards (--keep-frames keeps it); --range renders keep theirs for resuming.
 // Flags: --format=9x16|1x1|16x9|4x5|WxH  --fps=30 (preview renders)  --workers=4  --out=path  --page=index.html
 //        --chrome=<path> or CHROME_PATH  --crf=16  --scale=0.5 (sheets: thumbnail size factor)
+// Grain: VIDEO.grain (or --grain=0.035) adds film grain at encode, not in the page: a seeded temporal noise plate,
+//        softened to film-grain size and overlay-blended (strongest in the midtones, none in pure black or white).
+//        Frames stay clean PNGs, so they compress and blur-average fast; 0 = off. Sheets and stills show no grain.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, existsSync, statSync, renameSync, readdirSync, rmSync, mkdtempSync, readFileSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
@@ -159,7 +162,7 @@ try {
     if (!info.texts) die('scene.js never called texts((t, L) => [...]): nothing to sample (see the top of lib/engine.js)');
     const out = args.out || 'texts.json', tx = await sampleTexts(probe, dur, fmtName);
     writeFileSync(out, JSON.stringify(tx));
-    console.log(`${out}: ${tx.items.length} texts (${['title', 'caption', 'label'].map(k => `${tx.items.filter(i => i.kind === k).length} ${k}`).join(', ')})`);
+    console.log(`${out}: ${tx.items.length} texts (${['hook', 'title', 'caption', 'label', 'note'].map(k => `${tx.items.filter(i => i.kind === k).length} ${k}`).join(', ')})`);
   } else if (args.probe) {
     if (!args.expr || args.expr === true) die('--probe needs --expr="<page expression>", e.g. --expr="L.safe"');
     let ts;
@@ -309,15 +312,25 @@ try {
     const audio = inf.audio && existsSync(resolve(inf.audio)) ? resolve(inf.audio) : '';
     if (inf.audio && !audio) console.warn(`  warning: VIDEO.audio is ${inf.audio} but the file does not exist; rendering silent`);
     await run('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-start_number', String(first), '-i', `${dir}/f%07d.png`,
-      ...(audio ? ['-ss', String(a), '-t', String(b - a), '-i', audio, '-map', '0:v', '-map', '1:a', '-c:a', 'aac', '-b:a', '256k', '-shortest'] : []),
+      ...(audio ? ['-ss', String(a), '-t', String(b - a), '-i', audio, ...(+(args.grain ?? inf.grain ?? 0) > 0 ? [] : ['-map', '0:v']), '-map', '1:a', '-c:a', 'aac', '-b:a', '256k', '-shortest'] : []),
       '-frames:v', String(last - first + 1), // screenshots are full-range sRGB: convert to limited-range BT.709 and tag it, or players show crushed or washed colours
-      '-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-r', String(fps), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
+      ...encodeFilter(inf, W, H, fps), '-r', String(fps), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
       '-c:v', 'libx264', '-preset', 'slow', '-crf', String(args.crf || 16), '-movflags', '+faststart', out]);
     console.log(`wrote ${out}${audio ? ' (with ' + inf.audio + ')' : ' (silent)'}`);
     // a full render's frames run to gigabytes; keep them only for partial renders or on request
     if (!args.range && !args['keep-frames']) { rmSync(dir, { recursive: true, force: true }); console.log(`  removed ${dir} (pass --keep-frames to keep it)`); }
   }
   function formats1() { return !args.formats; }
+  // the video filter: colour conversion, plus film grain when VIDEO.grain / --grain is set
+  function encodeFilter(inf, W, H, fps) {
+    const conv = 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p', g = +(args.grain ?? inf.grain ?? 0);
+    if (!(g > 0)) return ['-vf', conv];
+    // grey plate + seeded temporal noise, blurred to grain size (about 1.5 px at 1080p), then overlay onto the picture.
+    // Overlay on mid-grey is the identity, so only the noise shows; it fades toward black and white like film.
+    const s = Math.min(W, H) / 1080, amp = Math.min(100, Math.round(g * 255 * 2.6)), sigma = (0.75 * s).toFixed(2);
+    return ['-filter_complex', `color=c=0x808080:s=${W}x${H}:r=${fps},format=gbrp,noise=alls=${amp}:allf=t:all_seed=20261130,gblur=sigma=${sigma}[n];` +
+      `[0:v]format=gbrp[v];[v][n]blend=all_mode=overlay:shortest=1,${conv}[out]`, '-map', '[out]'];
+  }
 } finally { close(); }
 process.exit(0);
 
@@ -345,8 +358,8 @@ async function sampleTexts(tab, dur, format) {
     }
     for (const k of [...open.keys()]) if (!seen.has(k)) open.delete(k);
   }
-  const { W, H, safe, shots } = tab.info;
-  return { version: 1, format, W, H, duration: dur, rate, safe, shots, items };
+  const { W, H, safe, shots, genre, loop } = tab.info;
+  return { version: 1, format, W, H, duration: dur, rate, safe, shots, genre, loop, items };
 }
 
 // grey (0..255 floats) from a decoded PNG

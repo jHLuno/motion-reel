@@ -10,5 +10,6 @@ window.VIDEO = {
   formats: ['16x9'],
   motionBlur: 4,
   shutter: 0.5,
+  grain: 0.035,
   background: '#0b0b0f',
 };

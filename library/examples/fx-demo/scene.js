@@ -337,6 +337,5 @@ scene(async (t, L) => {
   else if (k === 'boil') shotBoil(c, L, t);
   else if (k === 'light') shotLight(c, L, t);
   else shotEnd(c, L, t);
-  FX.grain(c, t, 0.035);
   label(c, L, t, i);
 });

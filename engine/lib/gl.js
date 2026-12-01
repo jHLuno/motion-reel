@@ -17,7 +17,8 @@
 //
 // GL.scene(opts) -> S        opts: L (required), fov 28, near 0.05, far 60, env 'studio'|'room'|null, envIntensity 1,
 //   background '#0b0c0e' or {inner, outer} (radial) or GL.shader(...), exposure 1, saturation 1,
-//   bloom {strength 0.45, threshold 1, knee 0.5, radius 1, levels 6} | false, grain {amount 0.045, fps VIDEO.fps} | false,
+//   bloom {strength 0.45, threshold 1, knee 0.5, radius 1, levels 6} | false, grain {amount 0.045, fps VIDEO.fps} | false
+//   (off by default when VIDEO.grain adds grain at encode; the dither stays),
 //   ca 0 (px of red/blue split at the frame corner; keep <= 2), vignette 0.22, dof false | {focus, aperture, maxBlur},
 //   msaa 4, scale 1 (internal resolution; 1.5 supersamples thin edges), overlay false (true: composite L.canvas
 //   inside the post chain so type gets the same grain; paint 2D BEFORE S.render), layer 'under'|'over'
@@ -380,7 +381,7 @@
     const downMat = passMat(DOWN_FRAG, { src: { value: null }, texel: { value: new THREE.Vector2() } });
     const upMat = passMat(UP_FRAG, { src: { value: null }, texel: { value: new THREE.Vector2() }, radius: { value: bloomO?.radius ?? 1 }, weight: { value: 1 } }, { blending: THREE.AdditiveBlending });
     const dofMat = dofOn ? passMat(DOF_FRAG, { tColor: { value: null }, tDepth: { value: null }, texel: { value: new THREE.Vector2(1 / IW, 1 / IH) }, near: { value: camera.near }, far: { value: camera.far }, focus: { value: dof.focus }, aperture: { value: dof.aperture }, maxBlur: { value: dof.maxBlur * k } }) : null;
-    const grainO = o.grain === false ? null : { amount: 0.045, fps: (window.VIDEO && VIDEO.fps) || 30, ...(o.grain || {}) };
+    const grainO = o.grain === false || (o.grain === undefined && window.VIDEO && VIDEO.grain > 0) ? null : { amount: 0.045, fps: (window.VIDEO && VIDEO.fps) || 30, ...(o.grain || {}) };
     const overlayTex = o.overlay ? new THREE.CanvasTexture(L.canvas) : null;
     if (overlayTex) { overlayTex.minFilter = THREE.LinearFilter; overlayTex.generateMipmaps = false; L.canvas.style.visibility = 'hidden'; }
     const compMat = passMat(COMPOSITE_FRAG, {

@@ -1,0 +1,415 @@
+{
+ "model": "assets/model/digital_wrist_watch_2k.gltf",
+ "scale": 10,
+ "out": "blender",
+ "split": {
+  "digital_wrist_watch": {
+   "glass": "digital_wrist_watch_glass"
+  }
+ },
+ "rename": {
+  "digital_wrist_watch": "case",
+  "digital_wrist_watch_clasp": "clasp",
+  "digital_wrist_watch_strap_a": "strap_a",
+  "digital_wrist_watch_strap_b": "strap_b"
+ },
+ "fps": 30,
+ "res": "1080x1920",
+ "engine": "eevee",
+ "samples": 16,
+ "format": "jpg",
+ "quality": 93,
+ "floor": {
+  "color": "#030304",
+  "rough": 0.6,
+  "spec": 0.05
+ },
+ "world": "#010102",
+ "base": {
+  "rough_scale": 0.8
+ },
+ "colourways": {
+  "steel": {
+   "tint": "#dfe3e8",
+   "gain": 1.8
+  },
+  "gold": {
+   "tint": "#f2c77c",
+   "gain": 1.9,
+   "rough_scale": 0.9
+  },
+  "black": {
+   "tint": "#3b3d42",
+   "gain": 1.6,
+   "rough_scale": 1.15
+  }
+ },
+ "glow": {
+  "uv": [
+   0.52,
+   0.17,
+   0.71,
+   0.39
+  ],
+  "color": "#35d9c2",
+  "strength": 9
+ },
+ "shots": [
+  {
+   "name": "reveal",
+   "dur": 3.25,
+   "cam": {
+    "target": [
+     0,
+     -0.05,
+     0.02
+    ],
+    "yaw": 0,
+    "pitch": 64,
+    "dist": 3.0,
+    "lens": 85,
+    "push": 0.035,
+    "arc": 1.6
+   },
+   "light_gain": {
+    "key": 0.08,
+    "top": 0.0,
+    "fill": 0.0,
+    "rim": 1.0
+   },
+   "sweep": {
+    "t0": 1.0,
+    "dur": 2.0,
+    "from": [
+     -1.6,
+     -0.6,
+     1.3
+    ],
+    "to": [
+     1.6,
+     -0.6,
+     1.3
+    ],
+    "aim": [
+     0,
+     0,
+     0
+    ],
+    "size": [
+     0.25,
+     3.0
+    ],
+    "power": 600
+   },
+   "points": {
+    "lcd": [
+     0,
+     0,
+     0.058
+    ]
+   }
+  },
+  {
+   "name": "macro",
+   "dur": 2.17,
+   "cam": {
+    "target": [
+     0.05,
+     -0.28,
+     0.01
+    ],
+    "yaw": -38,
+    "pitch": 24,
+    "dist": 0.8,
+    "lens": 100,
+    "arc": 2.2,
+    "push": 0.03
+   },
+   "focus": {
+    "fstop": 2.8,
+    "keys": [
+     [
+      0,
+      "link"
+     ],
+     [
+      1.0,
+      "button"
+     ]
+    ],
+    "rack": 0.7
+   },
+   "points": {
+    "link": [
+     -0.04,
+     -0.36,
+     0.015
+    ],
+    "button": [
+     0.19,
+     -0.02,
+     0.02
+    ]
+   },
+   "light_gain": {
+    "key": 0.2,
+    "top": 0.08,
+    "fill": 0,
+    "rim": 0.28
+   }
+  },
+  {
+   "name": "light",
+   "dur": 2.7,
+   "cam": {
+    "target": [
+     0,
+     0.0,
+     0.03
+    ],
+    "yaw": -8,
+    "pitch": 58,
+    "dist": 1.45,
+    "lens": 85,
+    "push": 0.03,
+    "arc": 1.5
+   },
+   "explode": {
+    "at": 0.0,
+    "back": 1.057,
+    "parts": {
+     "glass": [
+      0,
+      0,
+      0.14
+     ],
+     "strap_a": [
+      0,
+      0.08,
+      0
+     ],
+     "strap_b": [
+      0,
+      -0.08,
+      0
+     ],
+     "clasp": [
+      0,
+      0.08,
+      0
+     ]
+    },
+    "out": 0.9,
+    "snap": 0.3,
+    "bounce": 0.15
+   },
+   "glow": [
+    [
+     0,
+     0
+    ],
+    [
+     1.057,
+     1
+    ]
+   ],
+   "points": {
+    "lcd": {
+     "at": [
+      0,
+      0,
+      0.058
+     ],
+     "part": "glass"
+    }
+   },
+   "light_gain": {
+    "top": 0.15
+   }
+  },
+  {
+   "name": "colour",
+   "dur": 2.7,
+   "cam": {
+    "target": [
+     0,
+     -0.15,
+     0.02
+    ],
+    "yaw": 28,
+    "pitch": 34,
+    "dist": 2.1,
+    "lens": 70,
+    "arc": 2.4
+   },
+   "colourway": [
+    [
+     0,
+     "steel"
+    ],
+    [
+     1.068,
+     "gold"
+    ],
+    [
+     2.125,
+     "black"
+    ]
+   ],
+   "points": {
+    "case": [
+     0.18,
+     0.1,
+     0.04
+    ]
+   }
+  },
+  {
+   "name": "lockup",
+   "dur": 3.4,
+   "cam": {
+    "target": [
+     0,
+     -0.35,
+     0
+    ],
+    "yaw": -12,
+    "pitch": 72,
+    "dist": 3.7,
+    "lens": 70,
+    "push": 0.025,
+    "roll": 0,
+    "shift": [
+     0,
+     0.2
+    ]
+   },
+   "colourway": [
+    [
+     0,
+     "black"
+    ]
+   ],
+   "sweep": {
+    "t0": 0.2,
+    "dur": 1.8,
+    "from": [
+     -2,
+     -0.6,
+     1.6
+    ],
+    "to": [
+     2,
+     -0.6,
+     1.6
+    ],
+    "aim": [
+     0,
+     -0.3,
+     0
+    ],
+    "size": [
+     0.3,
+     4.0
+    ],
+    "power": 700
+   },
+   "points": {
+    "lcd": [
+     0,
+     0,
+     0.058
+    ]
+   },
+   "light_gain": {
+    "top": 0.3,
+    "key": 0.6
+   }
+  }
+ ],
+ "crystal": {
+  "parts": [
+   "glass"
+  ],
+  "rough": 0.03,
+  "reflect": 0.05,
+  "fresnel": 0.3
+ },
+ "lights": {
+  "key": {
+   "pos": [
+    -1.5,
+    -1.3,
+    1.5
+   ],
+   "aim": [
+    0,
+    -0.2,
+    0
+   ],
+   "size": [
+    0.4,
+    2.2
+   ],
+   "power": 160,
+   "color": "#fff1de",
+   "spread": 70
+  },
+  "rim": {
+   "pos": [
+    1.4,
+    1.5,
+    0.6
+   ],
+   "aim": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    0.3,
+    2.2
+   ],
+   "power": 240,
+   "color": "#d8e6ff",
+   "spread": 60
+  },
+  "top": {
+   "pos": [
+    0,
+    -0.2,
+    2.4
+   ],
+   "aim": [
+    0,
+    -0.2,
+    0
+   ],
+   "size": [
+    1.0,
+    1.6
+   ],
+   "power": 60,
+   "spread": 40
+  },
+  "fill": {
+   "pos": [
+    1.6,
+    -1.6,
+    0.3
+   ],
+   "aim": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    1.0,
+    1.0
+   ],
+   "power": 10,
+   "color": "#e6efff",
+   "spread": 60
+  }
+ }
+}

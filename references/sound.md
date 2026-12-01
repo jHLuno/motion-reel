@@ -3,9 +3,24 @@
 Sound is where "AI video" starts to feel like a film, and in the viral films it was not added in post: the score
 was synthesised on the same timeline as the picture, with every cut on the beat.
 
-## Two paths
+## Music first: a real track by default
 
-**A supplied track: measure it, then cut to it.**
+Real music beats synthesis (see the measurements below), and the user makes non-commercial films, so any track is
+fair game for their own work. In order:
+1. **The user's track**, if they gave one.
+2. **The pack**: `node "$SKILL/scripts/music.mjs" pick --dur=<film s> --bpm=<range> --energy=low|mid|high
+   [--tone=dark|bright] [--lift=<hero shot s>] [--words=<name words>]`. It knows every track's tempo, loudness,
+   tone and lifts (`music.mjs index` after adding files) and prints the second to start each one at so a lift lands
+   on the hero shot. Pick by the film, not the first hit: a launch wants a lift; a calm UI film wants low energy
+   and no drop; a talking head wants a bed with no vocals under the voice. Use a different track every film
+   (`--avoid=` the last ones).
+3. **Anything else**: `music.mjs get "<YouTube/SoundCloud link>"` or `music.mjs get "<words to search>"` downloads
+   it into the pack and measures it. Search with the genre and "instrumental" when a voice will sit on top.
+4. **Synthesis** (`synth.mjs --mood`) only when nothing fits, the film must loop seamlessly, or the score has to
+   follow the picture note by note.
+Write the track's name in the film's README. You cannot hear it: tell the user which track and window you chose.
+
+**A real track: measure it, then cut to it.**
 ```bash
 node "$SKILL/scripts/beats.mjs" song.mp3 --start=31.5 --dur=15    # the 15 s of the song the film uses
 ```
@@ -13,9 +28,13 @@ It prints the BPM, the first downbeat, the loudest bars and the "lifts" (a bar m
 drop). Add `<script src="beats.js"></script>` to index.html before scene.js, then `const G = B.measured(BEATS)`.
 Put the hero shot on the first lift. Trim the track to the same window for the film's audio:
 `ffmpeg -ss 31.5 -t 15 -i song.mp3 -af "afade=t=out:st=14:d=1,loudnorm=I=-14:TP=-1.5" audio/mix.wav`.
-If the user owns no track, don't download one: synthesise.
+Under a real track `synth.mjs` dips the music 2.5 dB for 150 ms under each hit, thud, drop and chime so the
+accent cuts through (`--duck-hits=0` turns it off; never duck under every cue: the music pumps).
+A breath or a real silence in the track: `--duck=9.0-9.6:-60,4-5:-12` (dB over film-time ranges, 80 ms ramps).
+Or in one step: `synth.mjs --sfx-only --track=song.mp3 --track-start=31.5 --dur=15 --cues=cues.json --pack` lays the
+cue samples over the window and normalises it.
 
-**No track: synthesise on the grid.**
+**Fallback: synthesise on the grid.**
 ```bash
 node "$SKILL/scripts/render.mjs" --cues                      # cues.json from the cue() calls in scene.js
 node "$SKILL/scripts/synth.mjs" --dur=15 --bpm=120 --mood=drive --key=F# \
@@ -42,7 +61,8 @@ Real samples instead of synthesised effects: `--pack` (see `assets.md`).
 - Real samples beat synthesis: a realness model scored a real-recording mix 0.94 and a synthesised one 0.33. With a
   media pack, use `--pack` by default; synthesise only the score, or when no pack exists.
 - Music under 89-100 % of the runtime; first sound within ~0.13 s; the end lands at body level (fade < 0.5 s).
-- **Not a hit on every cut.** Salient hits 1.2-1.7 per second; accents on the reveal, the logo, the key UI action
+- **Not a hit on every cut.** Salient hits 1.2-1.7 per second (measured on films with synthesised scores; under a
+  dense real track qc's estimate reads low, so judge by ear, not by the number); accents on the reveal, the logo, the key UI action
   and section changes; everything else rides on the music.
 - **At least two real silences** (>= 10 dB drop for 0.15-1.5 s); the first sound after a silence is one of the most
   important sounds of the film. The big reveal: riser -> 0.1-0.5 s silence -> impact with sub drop, once or twice.

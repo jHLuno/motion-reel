@@ -12,7 +12,8 @@ threshold below is a flag with the default shown. qc reads the encoded MP4, so i
 | `--holds=a-b,...` | intended still stretches from `SPEC.md` | skips dead-stretch and frozen-tail warnings there |
 | `--silences=a-b,...` | planned stop-downs from `SPEC.md` | silences there pass; listed ones that are not silent warn |
 | `--pops-ok=t,...` | intended flash frames | skips pop/jump findings within 1.5 frames of t |
-| `--genre=launch` | the brief | turns on the launch colour-share limit |
+| `--step=2` (or 3) | animation on twos/threes (stop-motion, drawn line) | samples one frame per pose, so designed pose changes stop reading as jumps, 0.08 s shots and look-alike cuts |
+| `--genre=launch` | the brief | turns on the launch colour-share limit and sets the end-title rule (default: `VIDEO.genre` from texts.json) |
 
 Declare on-screen text in `scene.js` so qc can check it:
 
@@ -21,8 +22,9 @@ texts((t, L) => t >= T.claim && t < T.proof
   ? [{ text: 'Ships in one click', kind: 'caption', x, y, w, h }]   // box as drawn, in frame px
   : []);
 ```
-`kind` is `title` (headline, CTA, end card), `caption` (a line to read) or `label` (UI text, a flash word in kinetic
-type, a small tag). Return only text that is readable at t. Give a line that types on an `id` so it counts as one.
+`kind` is `title` (headline, CTA, end card), `caption` (a line to read), `label` (UI text, a flash word in kinetic
+type, a small tag), `hook` (the word frame 0 shows; only if SPEC names one) or `note` (source line, footnote,
+secondary UI: exempt from the size check). Return only text that is readable at t. Give a line that types on an `id` so it counts as one.
 
 ## Picture
 
@@ -47,7 +49,10 @@ dissolve is not a hard cut, so a film built from continuous transitions reports 
 | Check | Level | Rule | Fix |
 |---|---|---|---|
 | Caption read time | FAIL | on screen >= max(`--caption-min=1.8`, letters / `--letters-per-s=15` + `--read-pad=1.5`) s; a 40-letter line needs 4.2 s | hold it longer, cut words, split it across two beats |
-| Title hold | WARN | a title (and the CTA / end card) >= `--title-min=4` s | extend the hold; a flash word in kinetic type is a `label` |
+| Title hold | WARN | a title mid-film >= `--title-min=4` s | extend the hold; a flash word in kinetic type is a `label` |
+| End title | FAIL / WARN | the title that arrives last and stays to the end: `--genre` (or `VIDEO.genre`) launch, ad, brand: missing or under 4 s = FAIL; other films: under 4 s (2.5 s if the film is <= 15 s) = WARN; music films and loops: not checked | reserve the end card's time in SPEC; don't steal it at the end |
+| Hook word | FAIL | only when `texts()` declares kind `hook`: it is on screen at t = 0 and its box is >= `--hook-min=0.06` of the frame height. No hook declared = a note, not a failure | start the film with the word already set; or declare none and let the jury judge the thumbnail |
+| Text size | FAIL / WARN | box height >= `--text-min=0.025` of the frame height (27 px at 1080): title, caption, hook FAIL; label WARN; `note` exempt | set it bigger or push the camera in; source lines, footnotes and secondary UI are kind `note` |
 | Cut off | FAIL | a box crosses the frame edge while declared readable | lay out against `L`, check every format |
 | Safe area | WARN | a box sticks out of `L.safe` by more than 2 px | platform UI covers the edges (9:16: top 12%, bottom 20%); move it inside `L.safe` |
 

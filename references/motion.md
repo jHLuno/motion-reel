@@ -92,8 +92,9 @@ Crossfades are for light and time passing, not for changing shots.
 
 ## Texture and finish
 
-A flat fill is unfinished unless the style guide says flat. Options that render fast on canvas: film grain (a
-pre-generated noise tile drawn with `globalAlpha` 0.03-0.06 and a per-frame offset from `M.hash(frame)`), a
+A flat fill is unfinished unless the style guide says flat. Film grain goes on at encode: `VIDEO.grain` 0.02-0.05
+(0.035 default; seeded, temporal, strongest in midtones). Never also draw grain in the page: page grain makes every
+frame incompressible and slows the motion-blur average. `FX.grain` is for a local texture or a dither only. Also a
 vignette, a subtle gradient in the bg colour's own hue, real screenshots with a 1-2 px inner shadow.
 Make expensive textures once in `window.preload` (offscreen canvases), then draw them per frame.
 
