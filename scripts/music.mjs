@@ -33,8 +33,8 @@ import { packRoot } from './assets.mjs';
 const EXT = /\.(mp3|wav|m4a|aac|flac|ogg|opus|webm)$/i;
 
 function measure(file) {
-  const x = decode(file, { sr: 11025 });
-  const a = analyse(x, { SR: 11025 });
+  const x = decode(file);          // same rate as beats.mjs, so tempo and lifts agree
+  const a = analyse(x);
   if (!a) return null;
   // bars kept compact: [time, energy]; beats are recomputed by beats.mjs on the chosen window
   return { bpm: a.bpm, duration: a.duration, loudness: a.loudness, brightness: a.brightness,
@@ -100,13 +100,32 @@ function pick(ix) {
       if (!best || w > best.w) best = { t, w };
     }
     if (!best) continue;
-    out.push({ k, m, tempo, start: best.t, score: s + best.w, lift: want != null && m.lifts.some(l => Math.abs(l - best.t - want) < 0.15) });
+    const lb = want == null ? 0 : (d => d < 0.15 ? 1.5 : d < 0.6 ? 0.5 : 0)(m.lifts.map(l => Math.abs(l - best.t - want)).reduce((a, d) => Math.min(a, d), 9));
+    // windows to re-measure: the best-energy one, plus those that put a whole-track lift on the wanted time
+    const alts = want == null ? [] : m.lifts.map(l => l - want).filter(t0 => t0 >= 0 && t0 + dur <= m.duration - 0.5).slice(0, 3);
+    out.push({ k, m, tempo, start: best.t, alts, score: s + best.w, liftBonus: lb, lift: want != null && m.lifts.some(l => Math.abs(l - best.t - want) < 0.15) });
   }
   out.sort((a, b) => b.score - a.score);
   if (!out.length) { console.log('no track fits; widen --bpm, drop --words, or `get` one'); return; }
+  // re-measure the best windows exactly as beats.mjs will (same decode, same window), so the lift printed here is the
+  // lift beats.js reports; the whole-track index only shortlists
+  for (const o of out.slice(0, n * 2)) {
+    let bestW = null;
+    for (const st of [o.start, ...(o.alts || [])]) {
+      try {
+        const w = analyse(decode(join(dir, o.k), { start: st, dur }));
+        if (!w) continue;
+        const lifts = w.lifts.map(l => +l.toFixed(2)), hit = want == null ? 9 : lifts.reduce((m, l) => Math.min(m, Math.abs(l - want)), 9);
+        const bonus = want == null ? 0 : hit < 0.15 ? 1.5 : hit < 0.6 ? 0.5 : 0;
+        if (!bestW || bonus > bestW.bonus) bestW = { st, lifts, bonus, hit, bpm: w.bpm };
+      } catch {}
+    }
+    if (bestW) { o.start = bestW.st; o.lifts = bestW.lifts; o.lift = bestW.hit < 0.15; o.tempo = bestW.bpm; o.score += bestW.bonus - (o.liftBonus || 0); }
+  }
+  out.splice(n * 2); out.sort((a, b) => b.score - a.score);
   console.log(`${out.length} tracks fit; best ${Math.min(n, out.length)}:`);
   for (const o of out.slice(0, n))
-    console.log(`  ${o.score.toFixed(2)}  ${o.tempo.toFixed(0)} BPM  start ${o.start.toFixed(2)} s${o.lift ? `  lift at film ${A.lift} s` : ''}  ${(o.m.duration / 60).toFixed(1)} min  ${join(dir, o.k)}`);
+    console.log(`  ${o.score.toFixed(2)}  ${o.tempo.toFixed(0)} BPM  start ${o.start.toFixed(2)} s  lifts in the window at ${o.lifts ? o.lifts.slice(0, 4).join(', ') || 'none' : '?'} s${o.lift ? ` (one on ${A.lift} s)` : ''}  ${(o.m.duration / 60).toFixed(1)} min  ${join(dir, o.k)}`);
   console.log(`then: synth.mjs --sfx-only --track="<file>" --track-start=<start> --dur=${dur} --cues=cues.json --pack`);
 }
 

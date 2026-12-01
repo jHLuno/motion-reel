@@ -128,10 +128,12 @@ The text is drawn offscreen and sampled into `n` points (cached). Each particle 
 - Not: for body copy, or held longer than ~1.5 s (it reads as noise once formed).
 - Numbers: n 5-8k at 1080p; spread 0.4-0.6 s; preset ~0.75-1 s; repeat the ink colour in `colors` to weight it.
 
-### scrambleNumber(t, {t0, text, step=0.07, hz=30, lead=0.25, order}) and drawTabular(c, str, x, y, {align, locked})
+### scrambleNumber(t, {t0, text, step=0.07, hz=30, lead=0.25, order, noise, before}) and drawTabular(c, str, x, y, {align, locked})
 Glyph noise that locks into `text` a character at a time (a 16th note at 120 BPM = 0.125 s; 0.06-0.08 feels
 faster). `drawTabular` draws digits in fixed cells so the line never jitters; `locked(i)` returns alpha per char.
 - Use: one proof number per film. Put a `hitPulse` on the last lock.
+- Real data: pass `noise: '–'` (placeholders) so no frame shows a plausible but false value; random digits ("$7.4T")
+  are fine only for a showreel or an invented stat. Or count up between two real values instead.
 - Not: for every number on screen.
 
 ## Time and texture

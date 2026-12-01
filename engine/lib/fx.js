@@ -484,11 +484,14 @@
   // ---------- 13. scrambleNumber ----------
   // glyph noise that locks into `text` one character at a time (left to right by default), a lock every `step` s
   // (a 16th note at 120 BPM = 0.125). Non-digits (comma, %, $) are fixed from the start. Returns the string.
-  function scrambleNumber(t, { t0, text, step = 0.07, hz = 30, seed = 'scr', glyphs = '0123456789', order = 'ltr', lead = 0.25 }) {
-    const s = String(text), idx = [...s].map((ch, i) => i).filter(i => glyphs.includes(s[i])), out = [...s];
-    if (t < t0 - lead) return s.replace(/[0-9]/g, '0');
+  // noise: the characters shown while a digit is unresolved (default: random digits). In a data film random digits read
+  // as real values ("$7.4T"), so pass noise: '–' (or '#%&') to show only placeholders, never a number that isn't true.
+  // before: what shows before t0 - lead (default zeros; with noise set, the placeholders).
+  function scrambleNumber(t, { t0, text, step = 0.07, hz = 30, seed = 'scr', glyphs = '0123456789', order = 'ltr', lead = 0.25, noise = null, before = null }) {
+    const s = String(text), idx = [...s].map((ch, i) => i).filter(i => glyphs.includes(s[i])), out = [...s], nz = noise ?? glyphs;
+    if (t < t0 - lead) return before ?? (noise ? [...s].map((ch, i) => idx.includes(i) ? nz[0] : ch).join('') : s.replace(/[0-9]/g, '0'));
     const q = Math.floor(t * hz + 1e-6), seq = order === 'rtl' ? idx.slice().reverse() : idx;
-    seq.forEach((i, k) => { if (t < t0 + k * step) out[i] = glyphs[Math.floor(hash(`${seed}:${i}:${q}`) * glyphs.length)]; });
+    seq.forEach((i, k) => { if (t < t0 + k * step) out[i] = nz[Math.floor(hash(`${seed}:${i}:${q}`) * nz.length)]; });
     return out.join('');
   }
   // draw a string in fixed-width cells so scrambling digits never jitter the line; returns its width

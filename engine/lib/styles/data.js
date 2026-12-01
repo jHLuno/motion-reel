@@ -188,7 +188,7 @@
   function countLock(t, { value, text, lock, step = 0.07 }) {
     const n = [...String(text)].filter(ch => /[0-9]/.test(ch)).length, t0 = lock - (n - 1) * step;
     if (t < t0) return { str: fmt(value), done: false, locked: () => 1 };
-    const str = FX().scrambleNumber(t, { t0, text, step, lead: 0, seed: 'data:' + text });
+    const str = FX().scrambleNumber(t, { t0, text, step, lead: 0, seed: 'data:' + text, noise: '–' }); // placeholders, never a fake value
     return { str, done: t >= lock, locked: () => 1 };
   }
 

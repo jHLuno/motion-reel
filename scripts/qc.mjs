@@ -102,7 +102,8 @@ function picture2(d64) {
   const pops = [], inPop = new Set();
   for (let i = 0; i + 2 < m; i++) if (spike(i) && spike(i + 1) && diff(G(i), G(i + 2)) < 0.5 * Math.min(D[i], D[i + 1])) { inPop.add(i); inPop.add(i + 1); if (!okAt((i + 1) / fps)) pops.push((i + 1) / fps); i++; }
   // 2. hard cuts: most of the frame changes in one frame, more than its neighbours, and stays changed
-  const isCut = i => !inPop.has(i) && C[i] >= 0.5 && D[i] >= 2 * nb(i) && D[i] >= 2 && lasting(i);
+  // (on a dark or empty ground most cells stay the same colour across a cut, so a much sharper spike over a quarter of the frame counts too)
+  const isCut = i => !inPop.has(i) && (C[i] >= 0.5 || (C[i] >= 0.25 && D[i] >= 8 * nb(i))) && D[i] >= 2 * nb(i) && D[i] >= 2 && lasting(i);
   const cuts = []; for (let i = 0; i < D.length; i++) if (isCut(i)) cuts.push(i + 1); // the first frame of the new shot
   cutTimes = cuts.map(i => i / fps);
   // 3. jumps: a spike that is neither a pop nor a cut, and stays

@@ -96,6 +96,16 @@ Use when the number is the news: growth, a record, a before/after. Not for brand
   data year crossed (louder in the fast part), a thud on the rescale, a hit on the lock, a chime when the units land.
 - Banned: glow on the line head, 3D charts, pie charts, dual axes, smoothed curves that overshoot points, a second
   accent, gradients/shadows, invented or interpolated values presented as data, crossfades between shots.
+- Dark variant (finance, AI, a launch's numbers): ground graphite #0B0C0E
+  (never pure black), chips and empty slots #16181C, gridlines #262A31, labels #858B95, ink #ECEEF1 for past data,
+  one bright data colour for the present (lime #C8F04A there; pick one with L* >= 85 so it reads on graphite).
+  Saturated pixels <= 5 % except the hero block; no glow on the head dot, no ticker clichés (candles, scrolling tape).
+  Numbers in a grotesk, words in a light serif (the contrast does the premium look).
+- Vertical 9:16: the chart box fills >= 55 % of the frame height; the lower third carries the comparison units, the
+  live number or the annotation, never empty ground. A slow crawl still needs something moving every 1.5 s (a tick
+  per data point, the label updating, a callout) or qc reads it as a dead stretch.
+- Counting numbers: `countLock` shows placeholders (`–`) while digits resolve, never random digits that read as
+  real values; or count up between two real values.
 - Helpers: `engine/lib/styles/data.js` (`window.STYLES.data`; add `<script src="lib/styles/data.js"></script>` after
   engine.js and fx.js). Full helper list and pitfalls: `library/examples/style-data/RECIPE.md`; working film: `style-data`.
 
