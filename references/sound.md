@@ -79,7 +79,8 @@ its sound:
 cue(T.click, 'click'); cue(T.morph, 'swoosh', { vol: 0.35 }); cue(T.lift, 'riser', { dur: 1.2 }); cue(T.logo, 'chime');
 for (let i = 0; i < 12; i++) cue(T.type + i * 0.07, 'type', { pitch: 0.9 + M.hash(i) * 0.4 });   // repeats vary in pitch
 ```
-Sounds: `whoosh swoosh swipe hit thud pop bloop click tick type riser drop glitch chime sparkle`.
+Sounds: `whoosh swoosh swipe hit thud pop bloop click tick type riser drop glitch chime sparkle shutter page tear crumple`
+(camera shutter for a photo, a screenshot or a freeze frame; paper page turn, tear and crumple for paper and collage looks).
 A riser ends on its cue time; everything else is placed ~25 ms early (late sound reads broken, early reads synced).
 Keep SFX at 0.3-0.6 under music; vary pitch on repeats so they don't sound pasted. Leave the 0.3 s before a hit
 clear of long sounds (whoosh, riser tails) unless they end on it, or they mask the hit; the hook's first slam above all.

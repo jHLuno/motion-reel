@@ -14,7 +14,7 @@
 // --loop      seamless loop: no fade-out; whatever rings past the end is wrapped onto the start
 // --seed=7    variation in the arp and drum fills; same seed = same audio
 // --cues      JSON [{t, sound, vol, pitch, pan}] from `render.mjs --cues`. Sounds:
-//             whoosh swoosh hit thud pop click tick type riser drop glitch chime sparkle swipe bloop
+//             whoosh swoosh hit thud pop click tick type riser drop glitch chime sparkle swipe bloop shutter page tear crumple
 //             Each sound is placed by its measured shape, so what you hear lands on the cue: hits, clicks, pops and
 //             every other short sound put their attack (onset) on it; whoosh, swoosh and swipe put their loudest
 //             point on it; a riser ends on it. Pack samples and `file:` cues are measured the same way. A cue can
@@ -90,6 +90,11 @@ const FX = {
   drop: () => { const n = Math.round(1.4 * SR), s = new Float32Array(n); let ph = 0; for (let i = 0; i < n; i++) { const t = i / SR; ph += 2 * Math.PI * (30 + 70 * Math.exp(-t * 3)) / SR; s[i] = Math.tanh(1.5 * Math.sin(ph)) * Math.exp(-t * 2.2); } return s; },
   glitch: () => { const n = Math.round(0.2 * SR), s = new Float32Array(n); let v = 0; for (let i = 0; i < n; i++) { if (i % 220 === 0) v = noise() > 0 ? noise() : 0; s[i] = v * (Math.floor(i / 900) % 2 ? 1 : 0.3); } return s.map(x => x * 0.7); },
   chime: () => { const a = bell(root + 84, 1.6, 0.5), b = bell(root + 91, 1.6, 0.3); return a.map((x, i) => x + (b[i] || 0)); },
+  // camera and paper: plain stand-ins for when there are no samples (--pack gives the real ones)
+  shutter: () => { const a = FX.click(), n = Math.round(0.12 * SR), s = new Float32Array(n), o = Math.round(0.07 * SR); for (let i = 0; i < a.length; i++) { s[i] += a[i]; if (o + i < n) s[o + i] += a[i] * 0.7; } return s; },
+  page: (d = 0.45) => { const n = Math.round(d * SR), s = Float32Array.from({ length: n }, noise); bp(s, t => 1500 + 3000 * t / d, 1.2); return s.map((x, i) => x * Math.sin(Math.PI * i / n) ** 2 * 0.9); },
+  tear: (d = 0.7) => { const n = Math.round(d * SR), s = Float32Array.from({ length: n }, (_, i) => noise() * (Math.abs(noise()) < 0.08 ? 1 : 0.25)); bp(s, 2500, 0.8); return s.map((x, i) => x * Math.min(1, 8 * i / n) * (1 - i / n) * 1.4); },
+  crumple: (d = 0.9) => { const n = Math.round(d * SR), s = new Float32Array(n); for (let i = 0; i < n; i++) s[i] = Math.abs(noise()) < 0.012 ? noise() : s[i - 1] * 0.92 || 0; bp(s, 3000, 0.7); return s.map(x => x * 2); },
   sparkle: () => { const n = Math.round(0.9 * SR), s = new Float32Array(n); for (let k = 0; k < 7; k++) { const b = bell(root + 96 + [0, 3, 7, 10, 12, 15, 19][k], 0.5, 0.18), o = Math.round(k * 0.06 * SR); for (let i = 0; i < b.length && o + i < n; i++) s[o + i] += b[i]; } return s; },
 };
 
@@ -166,6 +171,10 @@ const PACK_CATS = {
   glitch: [SP + 'Glitches', null, 1.5, 3],
   chime: [SP + 'UI', /bells/i, 2, 4],
   sparkle: [SP + 'UI', /bells/i, 1.5, 4],
+  shutter: [SP + 'Camera', /shutter|camera_click|camera -? ?\d/i, 1, 1.6],
+  crumple: [SP + 'Paper', /crumple/i, 2, 2.5],
+  tear: [SP + 'Paper', /tear/i, 1.8, 2.5],
+  page: [SP + 'Paper', /turn/i, 1.5, 2.5],
 };
 const pack = A.pack ? await catalog() : null;
 if (A.pack && !pack.root) console.warn('synth: --pack given but no media pack on this machine; using synthesised sounds');
