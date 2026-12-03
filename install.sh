@@ -4,7 +4,8 @@
 #   git clone https://github.com/jHLuno/motion-reel ~/.agents/skills/motion-reel
 #   bash ~/.agents/skills/motion-reel/install.sh
 #
-# Links both skills into ~/.agents/skills and ~/.claude/skills, installs the tools with Homebrew when it is there
+# Links both skills into ~/.agents/skills and ~/.claude/skills, puts the CLAUDE.md files and project memory from
+# setup/ in place (only where missing; project folder ~/Desktop/motion-king), installs the tools with Homebrew when it is there
 # (asks first), makes the Python venv talking-head-reels uses, and runs both skills' checks. Safe to run again.
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,6 +22,16 @@ link "motion-reel/talking-head-reels" "$AG/talking-head-reels"
 link "../../.agents/skills/motion-reel" "$CL/motion-reel"
 link "../../.agents/skills/talking-head-reels" "$CL/talking-head-reels"
 echo "skills linked: $AG/{motion-reel,talking-head-reels} and $CL/"
+
+# working rules and memory (setup/): put in place only where nothing exists yet, never overwrite
+put() { if [ -e "$2" ]; then echo "  keep: $2 exists (the repo copy is $1)"; else mkdir -p "$(dirname "$2")" && cp "$1" "$2" && echo "  added $2"; fi; }
+PROJ="$HOME/Desktop/motion-king"
+put "$REPO/setup/CLAUDE.global.md" "$HOME/.claude/CLAUDE.md"
+put "$REPO/setup/CLAUDE.motion-king.md" "$PROJ/CLAUDE.md"
+mkdir -p "$PROJ/ready-vids" "$PROJ/refs"
+[ -e "$PROJ/skill" ] || ln -s "$AG/motion-reel" "$PROJ/skill"
+MEM="$HOME/.claude/projects/$(printf %s "$PROJ" | sed 's|[/.]|-|g')/memory"
+for f in "$REPO"/setup/memory/*.md; do put "$f" "$MEM/$(basename "$f")"; done
 
 need=()
 command -v node >/dev/null || need+=(node)

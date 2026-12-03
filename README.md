@@ -102,6 +102,7 @@ REA_VLM_VIDEO_PART=video_url
 | `media/` | sound effects (the spyr0xz pack, used by `synth.mjs --pack`), the pack's transitions (light-on-black overlays for `transitions.mjs`) and animated backgrounds |
 | `talking-head-reels/` | the companion skill that edits talking-head recordings into reels; it asks motion-reel for graphic inserts (`references/inserts.md`). Linked as its own skill by `install.sh` |
 | `install.sh` | sets both skills up on a new machine |
+| `setup/` | the global and the motion-king `CLAUDE.md`, and the project memory; `install.sh` puts them in place where missing. After changing them on one machine, copy them back here and commit |
 
 ## Media pack (optional; this private repository already carries its fonts, transitions and backgrounds)
 

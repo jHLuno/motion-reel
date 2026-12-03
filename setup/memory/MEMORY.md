@@ -1,0 +1,6 @@
+- [Skill install review](skill-install-review.md) — list each skill in a pack and ask keep/skip before installing
+- [Global skills layout](global-skills-layout.md) — one shared ~/.agents/skills, symlinked into every agent
+- [motion-reel skill](motion-reel-skill.md) — user's motion-design skill; edit only ~/.agents/skills/motion-reel
+- [talking-head skill](talking-head-skill.md) — lives in motion-reel repo (symlinked); restyled to ask about look
+- [ffmpeg setup](ffmpeg-setup.md) — only ffmpeg-full; no bundled duplicates
+- [Media pack](media-pack.md) — VETI pack; music OK in non-commercial films (music.mjs)
