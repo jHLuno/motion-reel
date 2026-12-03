@@ -145,8 +145,28 @@ if (mood !== 'none' && !A['sfx-only']) {
 }
 
 // ---- real samples (optional) ----
-const PACK_CATS = { whoosh: ['Whoosh', 2], swoosh: ['Swoosh', 1.5], swipe: ['Swoosh', 1], hit: ['Impact', 3], thud: ['Impact', 2], drop: ['Impact', 3],
-  click: ['Click', 0.6], tick: ['Switch', 0.6], pop: ['Button', 0.6], bloop: ['Button', 0.8], type: ['Keyboard Click', 0.6], riser: ['Rizer', 6], glitch: ['Glitch', 1.5] };
+// cue sound -> [folder under sfx/, file-name filter (null = any), longest sample kept (s), longest file accepted (s)].
+// The spyr0xz pack (media/sfx/spyr0xz, in the skill) is the source; its folders mix kinds (drum hits sit among the
+// whooshes, sub drops among the impacts), so the name filter keeps each cue to the right kind. Files longer than the
+// last number are skipped: a whoosh or riser cut short loses its peak; a click or key is fine trimmed.
+const SP = 'spyr0xz/';
+const PACK_CATS = {
+  whoosh: [SP + 'Whooshes', /whoosh/i, 2, 2, /impact|explosion|riser|drum|roar|rumble|spinning/i],
+  swoosh: [SP + 'Whooshes', /whoosh fast|whoosh_\d|fast-whoosh|sonic/i, 1.5, 1.5],
+  swipe: [SP + 'Whooshes', /whip|whoosh fast|whoosh_\d/i, 1, 1.2],
+  hit: [SP + 'Impact', /^impact_\d|epic hit/i, 3, 4],
+  thud: [SP + 'Impact', /subdrop/i, 2, 6],
+  drop: [SP + 'Impact', /subdrop/i, 3, 6],
+  click: [SP + 'Clicks', null, 0.6, 3],
+  tick: [SP + 'UI', /digital click/i, 0.6, 3],
+  pop: [SP + 'UI', /^pop/i, 0.6, 3],
+  bloop: [SP + 'UI', /^pop/i, 0.8, 3],
+  type: [SP + 'Other', /keyboard/i, 0.6, 30],
+  riser: [SP + 'Risers', /riser/i, 6, 6, /click|drop/i],
+  glitch: [SP + 'Glitches', null, 1.5, 3],
+  chime: [SP + 'UI', /bells/i, 2, 4],
+  sparkle: [SP + 'UI', /bells/i, 1.5, 4],
+};
 const pack = A.pack ? await catalog() : null;
 if (A.pack && !pack.root) console.warn('synth: --pack given but no media pack on this machine; using synthesised sounds');
 // decode, cut the silence before the attack (a late sound reads broken) and after the tail, peak-normalise, cap length
@@ -165,8 +185,8 @@ function fromPack(c) {
   if (c.file) { const s = sample(c.file); if (!s) console.warn(`synth: cannot use ${c.file}`); else used.push(`${c.sound}=${c.file}`); return s; }
   if (!pack || !PACK_CATS[c.sound]) return null;
   if (picked.has(c.sound)) return picked.get(c.sound); // one file per sound per film: repeats stay consistent
-  const [cat, max] = PACK_CATS[c.sound];
-  const list = search(pack.items, 'sfx', [], { max, min: 0.05 }).filter(i => i.cat === cat);
+  const [cat, rx, max, longest, not] = PACK_CATS[c.sound];
+  const list = search(pack.items, 'sfx', [], { max: longest, min: 0.05 }).filter(i => i.cat === cat && (!rx || rx.test(i.name)) && !(not && not.test(i.name)));
   let s = null, k = 0;
   for (const ch of `${A.seed || 1}:${c.sound}`) k = (k * 31 + ch.charCodeAt(0)) >>> 0;
   for (let t = 0; !s && t < Math.min(5, list.length); t++) { const it = list[(k + t) % list.length]; s = sample(it.abs, max); if (s) used.push(`${c.sound}=${it.path}`); }

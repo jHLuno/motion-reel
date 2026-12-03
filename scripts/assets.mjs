@@ -22,7 +22,7 @@ import { promisify } from 'node:util';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const run = promisify(execFile);
-const EXT = { sfx: /\.(mp3|wav|m4a)$/i, music: /\.(mp3|wav|m4a)$/i, transitions: /\.(mp4|mov|webm)$/i, backgrounds: /\.(mp4|mov|webm)$/i, fonts: /\.(ttf|otf)$/i };
+const EXT = { sfx: /\.(mp3|wav|m4a|aac)$/i, music: /\.(mp3|wav|m4a)$/i, transitions: /\.(mp4|mov|webm)$/i, backgrounds: /\.(mp4|mov|webm)$/i, fonts: /\.(ttf|otf)$/i };
 
 export function packRoot() {
   const cfg = join(homedir(), '.config/motion-assets/root');
@@ -61,7 +61,7 @@ function hasCyrillic(file) {
 }
 
 // media that ships with the skill (private repo): fonts/ (catalog.json, with a licence per face) and
-// media/transitions, media/backgrounds. They work on any machine; the pack adds sfx and music. A kind the skill
+// media/sfx (the spyr0xz sound pack), media/transitions, media/backgrounds. They work on any machine; the pack adds music. A kind the skill
 // ships is not read from the pack again, so results are not doubled.
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OPEN = new Set(['ofl', 'apache', 'cc0', 'cc-by', 'paratype']);
@@ -71,7 +71,7 @@ export function repoFonts() {
   return JSON.parse(readFileSync(f, 'utf8')).map(e => ({ kind: 'fonts', abs: join(REPO, 'fonts', e.file), name: `${e.family} ${e.style}`,
     cat: `${e.family} ${e.tags.join(' ')}`, cyr: e.cyr, ps: e.ps, open: OPEN.has(e.license), license: e.license }));
 }
-const REPO_KINDS = ['transitions', 'backgrounds'];
+const REPO_KINDS = ['sfx', 'transitions', 'backgrounds'];
 
 async function scan(root, kinds, cache, rebuild) {
   if (!rebuild && existsSync(cache)) return JSON.parse(readFileSync(cache, 'utf8')).map(it => ({ ...it, abs: join(root, it.path) }));

@@ -99,14 +99,13 @@ REA_VLM_VIDEO_PART=video_url
 | `scripts/library.mjs` | find, add and compare against library entries |
 | `library/` | reference cards (rhythm, techniques, the bar) and example films with their `scene.js` |
 | `fonts/` | 746 font families from the media pack (1931 faces, most with Cyrillic), `catalog.json` with a licence per face, and specimen pages to choose from |
-| `media/` | the pack's transitions (light-on-black overlays for `transitions.mjs`) and animated backgrounds |
+| `media/` | sound effects (the spyr0xz pack, used by `synth.mjs --pack`), the pack's transitions (light-on-black overlays for `transitions.mjs`) and animated backgrounds |
 | `talking-head-reels/` | the companion skill that edits talking-head recordings into reels; it asks motion-reel for graphic inserts (`references/inserts.md`). Linked as its own skill by `install.sh` |
 | `install.sh` | sets both skills up on a new machine |
 
 ## Media pack (optional; this private repository already carries its fonts, transitions and backgrounds)
 
-Sound effects and music stay outside the repository. Put them into one folder with the subfolders `sfx/` and
-`music/` (other subfolders are still read when the repository has none of that kind), write its path into `~/.config/motion-assets/root`, then run
+Music stays outside the repository. Put it into a folder with the subfolder `music/` (other subfolders are still read when the repository has none of that kind), write its path into `~/.config/motion-assets/root`, then run
 `node scripts/assets.mjs index`. See `references/assets.md`.
 
 ## Updating

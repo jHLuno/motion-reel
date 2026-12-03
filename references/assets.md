@@ -9,9 +9,11 @@ Search: `assets.mjs list [kind]`, `assets.mjs find <kind> <words> [--max=s] [--m
 File names say little ("Whoosh (14)"): you cannot hear them, so tell the user which files you used and ask them to
 listen.
 
-**Sound effects.** `synth.mjs ... --cues=cues.json --pack` swaps the synthesised cue sounds for samples
-(whoosh, swoosh, swipe, hit, thud, drop, click, tick, pop, bloop, type, riser, glitch). Another `--seed` picks other
-files. A specific file: `cue(T.x, 'hit', { file: '/abs/path.wav' })`. Meme sounds only when the brief is a meme reel.
+**Sound effects.** They ship with the skill: the spyr0xz pack in `media/sfx/spyr0xz` (284 files: Whooshes, Impact,
+Risers, Glitches, Clicks, UI, Camera, Paper, Car, Ambient & textures, Other, Memes). `synth.mjs ... --cues=cues.json
+--pack` swaps the synthesised cue sounds for its samples (whoosh, swoosh, swipe, hit, thud, drop, click, tick, pop,
+bloop, type, riser, glitch, chime, sparkle; the map is `PACK_CATS` in synth.mjs). Another `--seed` picks other files.
+The rest (camera shutter, paper, car, ambience) by file: `node scripts/assets.mjs find sfx camera`. A specific file: `cue(T.x, 'hit', { file: '/abs/path.wav' })`. Meme sounds only when the brief is a meme reel.
 
 **Music.** `synth.mjs --sfx-only --track=<file> --track-start=<s> --dur=<film s> --cues=cues.json --pack`; cut on
 its beats with `beats.mjs <file> --start=<s> --dur=<film s>`. Choose with `music.mjs pick` (tempo, energy, tone,
