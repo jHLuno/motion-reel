@@ -33,5 +33,8 @@ const img = new Image(); img.src = `assets/bg/${String(1 + Math.floor(t * 30) % 
 await img.decode(); c.drawImage(img, 0, 0, L.W, L.H);
 ```
 
-**Fonts.** Copy the chosen file into the project's `assets/`, add `@font-face` in `index.html`, and await
+**Fonts.** The skill ships its own: `fonts/` holds 237 open-licence families (1113 faces, most with Cyrillic). Choose
+by eye from `fonts/specimen-1..6.jpg` (one line per family, its tags beside it) or by words:
+`node scripts/assets.mjs find fonts condensed --cyrillic` lists those first, then the pack's. Pick the face that fits
+the style guide, not the first hit. Copy the chosen file into the project's `assets/`, add `@font-face` in `index.html`, and await
 `document.fonts.load(...)` in `window.preload`. The pack has no licences: note the font names in the README.

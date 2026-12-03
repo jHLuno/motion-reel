@@ -6,7 +6,8 @@
 //   node assets.mjs list [kind]                                kinds, or the categories of one kind, with counts
 //   node assets.mjs find sfx whoosh --max=1.5 --n=8            matches by category / file name; --max/--min seconds
 //   node assets.mjs find music lofi --min=30                   (music: prefer music.mjs pick, which knows tempo and drops)
-//   node assets.mjs find fonts bold condensed --cyrillic       only fonts with Cyrillic glyphs
+//   node assets.mjs find fonts bold condensed --cyrillic       only fonts with Cyrillic glyphs; the skill's own fonts/
+//                                                              (open licences, see fonts/README.md) come first, then the pack's
 //   node assets.mjs index                                      rebuild <pack>/catalog.json after adding files
 // Pack folder: $MOTION_ASSETS, else the path written in ~/.config/motion-assets/root.
 // Kinds = its subfolders: sfx, transitions, backgrounds, music, fonts.
@@ -17,7 +18,7 @@ import { join, relative, extname, basename, dirname } from 'node:path';
 import { homedir, cpus } from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const run = promisify(execFile);
 const EXT = { sfx: /\.(mp3|wav|m4a)$/i, music: /\.(mp3|wav|m4a)$/i, transitions: /\.(mp4|mov|webm)$/i, backgrounds: /\.(mp4|mov|webm)$/i, fonts: /\.(ttf|otf)$/i };
@@ -58,11 +59,20 @@ function hasCyrillic(file) {
   } catch { return false; }
 }
 
+// fonts that ship with the skill (fonts/catalog.json): open licences only, so they work on any machine without a pack
+const REPO_FONTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'fonts');
+export function repoFonts() {
+  const f = join(REPO_FONTS, 'catalog.json');
+  if (!existsSync(f)) return [];
+  return JSON.parse(readFileSync(f, 'utf8')).map(e => ({ kind: 'fonts', abs: join(REPO_FONTS, e.file), name: `${e.family} ${e.style}`,
+    cat: `skill ${e.tags.join(' ')}`, cyr: e.cyr, ps: e.ps }));
+}
+
 export async function catalog(rebuild = false) {
   const root = packRoot();
-  if (!root) return null;
+  if (!root) return { root: null, items: repoFonts() };
   const cache = join(root, 'catalog.json');
-  if (!rebuild && existsSync(cache)) return { root, items: JSON.parse(readFileSync(cache, 'utf8')) };
+  if (!rebuild && existsSync(cache)) return { root, items: [...repoFonts(), ...JSON.parse(readFileSync(cache, 'utf8'))] };
   const files = Object.keys(EXT).flatMap(kind => existsSync(join(root, kind)) ? walk(join(root, kind)).filter(f => EXT[kind].test(f)).sort().map(f => ({ kind, f })) : []);
   const items = new Array(files.length);
   let next = 0;
@@ -79,7 +89,7 @@ export async function catalog(rebuild = false) {
     }
   }));
   writeFileSync(cache, JSON.stringify(items));
-  return { root, items };
+  return { root, items: [...repoFonts(), ...items] };
 }
 
 export function search(items, kind, words = [], o = {}) {
@@ -94,7 +104,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const A = Object.fromEntries(argv.filter(a => a.startsWith('--')).map(a => { const i = a.indexOf('='); return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)]; }));
   const [cmd, kind, ...words] = pos;
   const c = await catalog(cmd === 'index');
-  if (!c) { console.log('no media pack: set $MOTION_ASSETS or write its path into ~/.config/motion-assets/root'); process.exit(1); }
+  if (!c.root && !(cmd === 'find' && kind === 'fonts')) { console.log('no media pack: set $MOTION_ASSETS or write its path into ~/.config/motion-assets/root (the skill\'s own fonts/ work without one: find fonts)'); process.exit(1); }
   if (cmd === 'where') console.log(c.root);
   else if (cmd === 'list' || cmd === 'index') {
     const of = c.items.filter(i => !kind || i.kind === kind), key = i => kind ? i.cat || '(root)' : i.kind, n = {};
@@ -103,7 +113,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   } else if (cmd === 'find') {
     const hits = search(c.items, kind, words, { max: A.max === undefined ? undefined : +A.max, min: A.min === undefined ? undefined : +A.min, cyrillic: !!A.cyrillic });
     const n = +(A.n || 10);
-    for (const h of hits.slice(0, n)) console.log(`${h.dur !== undefined ? String(h.dur + 's').padEnd(9) : h.cyr ? 'cyr      ' : '         '}${join(c.root, h.path)}`);
+    for (const h of hits.slice(0, n)) console.log(`${h.dur !== undefined ? String(h.dur + 's').padEnd(9) : h.cyr ? 'cyr      ' : '         '}${h.abs || join(c.root, h.path)}`);
     console.log(`${hits.length} match(es)${hits.length > n ? `, showing ${n} (--n=)` : ''}`);
     if (kind === 'music') console.log('rights: tests and private drafts only unless the user holds the rights to the track');
   } else console.log('usage: assets.mjs where | list [kind] | find <kind> [words] [--max=s] [--min=s] [--cyrillic] [--n=10] | index');

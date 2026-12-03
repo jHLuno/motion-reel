@@ -16,10 +16,16 @@ Requirements, both systems:
 
 Clone it straight into the shared skills folder, so `git pull` keeps it current, and link it into each agent.
 
-macOS / Linux:
+macOS / Linux, one step for both skills (links them, offers to install the tools, makes the Python venv, runs the checks):
 ```bash
 git clone https://github.com/jHLuno/motion-reel ~/.agents/skills/motion-reel
+bash ~/.agents/skills/motion-reel/install.sh
+```
+By hand instead:
+```bash
 ln -s ../../.agents/skills/motion-reel ~/.claude/skills/motion-reel     # Claude Code (Codex reads ~/.agents/skills itself)
+ln -s motion-reel/talking-head-reels ~/.agents/skills/talking-head-reels
+ln -s ../../.agents/skills/talking-head-reels ~/.claude/skills/talking-head-reels
 ```
 
 Windows (PowerShell; a junction needs no admin rights):
@@ -29,8 +35,8 @@ New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
 New-Item -ItemType Junction -Path "$HOME\.claude\skills\motion-reel" -Target "$HOME\.agents\skills\motion-reel"
 ```
 
-It is a private repository: sign in first so git can clone it (`gh auth login`, or Git Credential Manager, which
-Git for Windows asks for on the first clone). Then check that rendering works from an empty folder:
+To push changes, sign in first (`gh auth login`, or Git Credential Manager, which Git for Windows asks for on the
+first push). Then check that rendering works from an empty folder:
 
 ```bash
 mkdir test-film && cd test-film
@@ -92,6 +98,9 @@ REA_VLM_VIDEO_PART=video_url
 | `scripts/critique-check.mjs` | says whether the film has reached the bar (DONE / NOT DONE / STOP) |
 | `scripts/library.mjs` | find, add and compare against library entries |
 | `library/` | reference cards (rhythm, techniques, the bar) and example films with their `scene.js` |
+| `fonts/` | 237 open-licence font families (most with Cyrillic), `catalog.json` and specimen pages to choose from |
+| `talking-head-reels/` | the companion skill that edits talking-head recordings into reels; it asks motion-reel for graphic inserts (`references/inserts.md`). Linked as its own skill by `install.sh` |
+| `install.sh` | sets both skills up on a new machine |
 
 ## Media pack (optional, not in this repository)
 
