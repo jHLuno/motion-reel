@@ -12,9 +12,10 @@ import { catalog, search } from './assets.mjs';
 const argv = process.argv.slice(2), pos = argv.filter(a => !a.startsWith('--'));
 const A = Object.fromEntries(argv.filter(a => a.startsWith('--')).map(a => { const i = a.indexOf('='); return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)]; }));
 const die = m => { console.error('transitions: ' + m); process.exit(1); };
-const pack = await catalog() || die('no media pack on this machine (see assets.mjs)');
+const pack = await catalog();
 const short = it => it.name.replace(/\s*(veti|тгк|тг)\b.*$/i, '').trim().toLowerCase().replace(/[ _]+/g, '-');
-const clips = search(pack.items, 'transitions').map(it => ({ ...it, id: short(it), file: join(pack.root, it.path) }));
+const clips = search(pack.items, 'transitions').map(it => ({ ...it, id: short(it), file: it.abs }));
+if (!clips.length) die('no transition clips (media/transitions in the skill, or a pack)');
 
 // time of the brightest frame
 function peakAt(file) {

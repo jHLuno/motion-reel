@@ -40,7 +40,7 @@ Reuse a previous project's `style.json` for the same brand without asking again;
 
 - The font keys are **roles**, kept under their historical names: `anton` = big display words, `serif` = accent,
   `didot` = thin accent, `sub` = subtitles and labels. Values are PostScript names.
-- Fonts installed on the Mac are found by name, and so are the 237 open-licence families that ship with motion-reel
+- Fonts installed on the Mac are found by name, and so are the 746 families that ship with motion-reel
   (`~/.agents/skills/motion-reel/fonts`: look at `fonts/specimen-*.jpg`, pick by eye, put the PostScript name from
   `fonts/catalog.json` here; most have Cyrillic). A downloaded font file goes in `font_files` (path relative to the
   project). Download fonts only with the user's OK, from a source with a clear licence.

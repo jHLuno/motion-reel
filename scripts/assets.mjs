@@ -6,8 +6,9 @@
 //   node assets.mjs list [kind]                                kinds, or the categories of one kind, with counts
 //   node assets.mjs find sfx whoosh --max=1.5 --n=8            matches by category / file name; --max/--min seconds
 //   node assets.mjs find music lofi --min=30                   (music: prefer music.mjs pick, which knows tempo and drops)
-//   node assets.mjs find fonts bold condensed --cyrillic       only fonts with Cyrillic glyphs; the skill's own fonts/
-//                                                              (open licences, see fonts/README.md) come first, then the pack's
+//   node assets.mjs find fonts bold condensed --cyrillic       only fonts with Cyrillic glyphs; --open: open licence only.
+//                                                              Fonts, transitions and backgrounds ship with the skill
+//                                                              (fonts/, media/); the pack adds sfx and music
 //   node assets.mjs index                                      rebuild <pack>/catalog.json after adding files
 // Pack folder: $MOTION_ASSETS, else the path written in ~/.config/motion-assets/root.
 // Kinds = its subfolders: sfx, transitions, backgrounds, music, fonts.
@@ -59,21 +60,22 @@ function hasCyrillic(file) {
   } catch { return false; }
 }
 
-// fonts that ship with the skill (fonts/catalog.json): open licences only, so they work on any machine without a pack
-const REPO_FONTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'fonts');
+// media that ships with the skill (private repo): fonts/ (catalog.json, with a licence per face) and
+// media/transitions, media/backgrounds. They work on any machine; the pack adds sfx and music. A kind the skill
+// ships is not read from the pack again, so results are not doubled.
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+const OPEN = new Set(['ofl', 'apache', 'cc0', 'cc-by', 'paratype']);
 export function repoFonts() {
-  const f = join(REPO_FONTS, 'catalog.json');
+  const f = join(REPO, 'fonts', 'catalog.json');
   if (!existsSync(f)) return [];
-  return JSON.parse(readFileSync(f, 'utf8')).map(e => ({ kind: 'fonts', abs: join(REPO_FONTS, e.file), name: `${e.family} ${e.style}`,
-    cat: `skill ${e.tags.join(' ')}`, cyr: e.cyr, ps: e.ps }));
+  return JSON.parse(readFileSync(f, 'utf8')).map(e => ({ kind: 'fonts', abs: join(REPO, 'fonts', e.file), name: `${e.family} ${e.style}`,
+    cat: `${e.family} ${e.tags.join(' ')}`, cyr: e.cyr, ps: e.ps, open: OPEN.has(e.license), license: e.license }));
 }
+const REPO_KINDS = ['transitions', 'backgrounds'];
 
-export async function catalog(rebuild = false) {
-  const root = packRoot();
-  if (!root) return { root: null, items: repoFonts() };
-  const cache = join(root, 'catalog.json');
-  if (!rebuild && existsSync(cache)) return { root, items: [...repoFonts(), ...JSON.parse(readFileSync(cache, 'utf8'))] };
-  const files = Object.keys(EXT).flatMap(kind => existsSync(join(root, kind)) ? walk(join(root, kind)).filter(f => EXT[kind].test(f)).sort().map(f => ({ kind, f })) : []);
+async function scan(root, kinds, cache, rebuild) {
+  if (!rebuild && existsSync(cache)) return JSON.parse(readFileSync(cache, 'utf8')).map(it => ({ ...it, abs: join(root, it.path) }));
+  const files = kinds.flatMap(kind => existsSync(join(root, kind)) ? walk(join(root, kind)).filter(f => EXT[kind].test(f)).sort().map(f => ({ kind, f })) : []);
   const items = new Array(files.length);
   let next = 0;
   await Promise.all(Array.from({ length: Math.max(4, cpus().length) }, async () => {
@@ -89,13 +91,21 @@ export async function catalog(rebuild = false) {
     }
   }));
   writeFileSync(cache, JSON.stringify(items));
-  return { root, items: [...repoFonts(), ...items] };
+  return items.map(it => ({ ...it, abs: join(root, it.path) }));
+}
+
+export async function catalog(rebuild = false) {
+  const root = packRoot(), fonts = repoFonts();
+  const mine = await scan(join(REPO, 'media'), REPO_KINDS, join(REPO, 'media', 'catalog.json'), rebuild);
+  const skip = new Set([...REPO_KINDS.filter(k => mine.some(i => i.kind === k)), ...(fonts.length ? ['fonts'] : [])]);
+  const pack = root ? (await scan(root, Object.keys(EXT), join(root, 'catalog.json'), rebuild)).filter(i => !skip.has(i.kind)) : [];
+  return { root, items: [...fonts, ...mine, ...pack] };
 }
 
 export function search(items, kind, words = [], o = {}) {
   const ws = words.map(w => w.toLowerCase());
   return items.filter(it => it.kind === kind && !it.broken
-    && (o.max === undefined || it.dur <= o.max) && (o.min === undefined || it.dur >= o.min) && (!o.cyrillic || it.cyr)
+    && (o.max === undefined || it.dur <= o.max) && (o.min === undefined || it.dur >= o.min) && (!o.cyrillic || it.cyr) && (!o.open || it.open)
     && ws.every(w => `${it.cat}/${it.name}`.toLowerCase().includes(w)));
 }
 
@@ -104,17 +114,17 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const A = Object.fromEntries(argv.filter(a => a.startsWith('--')).map(a => { const i = a.indexOf('='); return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)]; }));
   const [cmd, kind, ...words] = pos;
   const c = await catalog(cmd === 'index');
-  if (!c.root && !(cmd === 'find' && kind === 'fonts')) { console.log('no media pack: set $MOTION_ASSETS or write its path into ~/.config/motion-assets/root (the skill\'s own fonts/ work without one: find fonts)'); process.exit(1); }
-  if (cmd === 'where') console.log(c.root);
+  if (!c.root && (cmd === 'where' || ['sfx', 'music'].includes(kind))) console.log('no media pack for sfx and music: set $MOTION_ASSETS or write its path into ~/.config/motion-assets/root (fonts, transitions and backgrounds ship with the skill)');
+  if (cmd === 'where') console.log(c.root || '(none)');
   else if (cmd === 'list' || cmd === 'index') {
     const of = c.items.filter(i => !kind || i.kind === kind), key = i => kind ? i.cat || '(root)' : i.kind, n = {};
     for (const i of of) n[key(i)] = (n[key(i)] || 0) + 1;
     console.log(Object.entries(n).map(([k, v]) => `${String(v).padStart(5)}  ${k}`).join('\n'));
   } else if (cmd === 'find') {
-    const hits = search(c.items, kind, words, { max: A.max === undefined ? undefined : +A.max, min: A.min === undefined ? undefined : +A.min, cyrillic: !!A.cyrillic });
+    const hits = search(c.items, kind, words, { max: A.max === undefined ? undefined : +A.max, min: A.min === undefined ? undefined : +A.min, cyrillic: !!A.cyrillic, open: !!A.open });
     const n = +(A.n || 10);
-    for (const h of hits.slice(0, n)) console.log(`${h.dur !== undefined ? String(h.dur + 's').padEnd(9) : h.cyr ? 'cyr      ' : '         '}${h.abs || join(c.root, h.path)}`);
+    for (const h of hits.slice(0, n)) console.log(`${h.dur !== undefined ? String(h.dur + 's').padEnd(9) : (h.cyr ? 'cyr ' : '    ') + (h.open === false ? `${h.license.slice(0, 4)} ` : '     ')}${h.abs}`);
     console.log(`${hits.length} match(es)${hits.length > n ? `, showing ${n} (--n=)` : ''}`);
     if (kind === 'music') console.log('rights: tests and private drafts only unless the user holds the rights to the track');
-  } else console.log('usage: assets.mjs where | list [kind] | find <kind> [words] [--max=s] [--min=s] [--cyrillic] [--n=10] | index');
+  } else console.log('usage: assets.mjs where | list [kind] | find <kind> [words] [--max=s] [--min=s] [--cyrillic] [--open] [--n=10] | index');
 }

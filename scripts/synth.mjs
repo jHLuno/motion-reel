@@ -148,7 +148,7 @@ if (mood !== 'none' && !A['sfx-only']) {
 const PACK_CATS = { whoosh: ['Whoosh', 2], swoosh: ['Swoosh', 1.5], swipe: ['Swoosh', 1], hit: ['Impact', 3], thud: ['Impact', 2], drop: ['Impact', 3],
   click: ['Click', 0.6], tick: ['Switch', 0.6], pop: ['Button', 0.6], bloop: ['Button', 0.8], type: ['Keyboard Click', 0.6], riser: ['Rizer', 6], glitch: ['Glitch', 1.5] };
 const pack = A.pack ? await catalog() : null;
-if (A.pack && !pack) console.warn('synth: --pack given but no media pack on this machine; using synthesised sounds');
+if (A.pack && !pack.root) console.warn('synth: --pack given but no media pack on this machine; using synthesised sounds');
 // decode, cut the silence before the attack (a late sound reads broken) and after the tail, peak-normalise, cap length
 function sample(file, max = 6) {
   const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });
@@ -169,7 +169,7 @@ function fromPack(c) {
   const list = search(pack.items, 'sfx', [], { max, min: 0.05 }).filter(i => i.cat === cat);
   let s = null, k = 0;
   for (const ch of `${A.seed || 1}:${c.sound}`) k = (k * 31 + ch.charCodeAt(0)) >>> 0;
-  for (let t = 0; !s && t < Math.min(5, list.length); t++) { const it = list[(k + t) % list.length]; s = sample(join(pack.root, it.path), max); if (s) used.push(`${c.sound}=${it.path}`); }
+  for (let t = 0; !s && t < Math.min(5, list.length); t++) { const it = list[(k + t) % list.length]; s = sample(it.abs, max); if (s) used.push(`${c.sound}=${it.path}`); }
   picked.set(c.sound, s);
   return s;
 }
